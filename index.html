@@ -14,6 +14,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <!-- HTML TO CANVAS -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- JSPDF (For PDF Export) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
     <style>
         /* General Styles */
@@ -95,6 +97,9 @@
         /* Email Button */
         #emailBtn { background-color: #0078d4; }
         #emailBtn:hover { background-color: #005a9e; }
+        /* PDF Button */
+        #downloadPdfBtn { background-color: #e74c3c; }
+        #downloadPdfBtn:hover { background-color: #c0392b; }
 
         /* Master Management Styles */
         #masterContainer { display: none; margin-top: 20px; padding: 15px; border: 3px solid #6610f2; border-radius: 8px; background-color: #f3e5f5; }
@@ -181,6 +186,46 @@
         
         #reportTable tbody tr:nth-child(even) { background-color: #f8f8f8; }
         #reportTable .high-priority { background-color: #ff9ecf !important; }
+        /* Date Group Headers */
+        #reportTable thead, #hiddenReportTable thead { display: none; }
+
+        #reportTable tr.date-group-header-row th,
+        #reportTable tr.date-group-header-row td,
+        #hiddenReportTable tr.date-group-header-row th,
+        #hiddenReportTable tr.date-group-header-row td {
+            width: 100% !important;
+            min-width: 100% !important;
+            max-width: none !important;
+            text-align: left !important;
+            background-color: #e65100 !important;
+            color: #ffffff !important;
+            font-size: 0.88rem !important;
+            font-weight: bold !important;
+            padding: 7px 10px !important;
+            position: static !important;
+            border: 1px solid #b73c00 !important;
+            white-space: nowrap !important;
+        }
+        #hiddenReportTable tr.date-group-header-row th,
+        #hiddenReportTable tr.date-group-header-row td {
+            font-size: 14px !important;
+            padding: 8px 12px !important;
+        }
+        #reportTable tr.column-header-row th,
+        #hiddenReportTable tr.column-header-row th {
+            background-color: #333333 !important;
+            color: white !important;
+            position: static !important;
+            font-size: 0.72rem !important;
+            padding: 4px 4px !important;
+            border: 1px solid #ddd !important;
+        }
+        #hiddenReportTable tr.column-header-row th {
+            font-size: 12px !important;
+            padding: 6px 8px !important;
+            border: 1px solid #333 !important;
+            text-transform: uppercase !important;
+        }
         #reportTable tfoot td { font-weight: bold; background-color: #e0e0e0; border-top: 2px solid #333; color: #000; }
         
         /* Action links */
@@ -189,6 +234,7 @@
         .action-link.edit-link { color: #0056b3; }
         .action-link.delete-link { color: #dc3545; }
         .action-separator { color: #666; font-weight: 700; }
+        .salesperson-link { color: #0056b3; text-decoration: underline; cursor: pointer; font-weight: 700; }
         
         @media (max-width: 768px) {
             .input-item { flex: 1 1 100%; min-width: unset; }
@@ -402,6 +448,7 @@
                         <button type="button" id="downloadExcelBtn" onclick="downloadSalesDataAsExcel()" style="background-color: #f1c232; color: white; border: none; padding: 8px 15px; border-radius: 5px; font-weight: bold; cursor: pointer;">
                             Download Report (Formatted Excel)
                         </button>
+                        <button type="button" id="downloadPdfBtn" onclick="downloadReportAsPDF()">Download Report (PDF)</button>
                         <button type="button" id="shareReportBtn" onclick="shareReportOnWhatsApp()">Share Report (Photo)</button>
                         <button type="button" id="emailBtn" onclick="emailReport()">Email Report (Outlook)</button>
                         <button type="button" id="clearAllBtn" onclick="clearAllData()">Delete All Data</button>
@@ -443,6 +490,19 @@
                 
                 <div id="reportTableContainer">
                     <table id="reportTable">
+                        <colgroup>
+                            <col style="width: 54px;">
+                            <col style="width: 86px;">
+                            <col style="width: 260px;">
+                            <col style="width: 145px;">
+                            <col style="width: 26px;">
+                            <col style="width: 26px;">
+                            <col style="width: 66px;">
+                            <col style="width: 92px;">
+                            <col style="width: 74px;">
+                            <col style="width: 114px;">
+                            <col style="width: 88px;">
+                        </colgroup>
                         <thead>
                             <tr>
                                 <th>Sr No.</th>
@@ -488,6 +548,18 @@
         </div>
 
         <table id="hiddenReportTable">
+            <colgroup>
+                <col style="width: 54px;">
+                <col style="width: 90px;">
+                <col style="width: 260px;">
+                <col style="width: 145px;">
+                <col style="width: 34px;">
+                <col style="width: 34px;">
+                <col style="width: 70px;">
+                <col style="width: 95px;">
+                <col style="width: 80px;">
+                <col style="width: 120px;">
+            </colgroup>
             <thead>
                 <tr>
                     <th>Sr No.</th>
@@ -547,33 +619,30 @@
             return `${dd}-${mm}-${yyyy}`;
         }
 
-        // For web display & photo (with HTML line break and HIGHLIGHT)
+        // For web display & photo
         function formatDateForDisplay(dateString) {
             if (!dateString) return '-';
-            const dateObj = new Date(dateString);
+            const dateObj = parseIsoDateLocal(dateString) || new Date(dateString);
             if (isNaN(dateObj.getTime())) return dateString;
 
             const dd = String(dateObj.getDate()).padStart(2, '0');
             const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
             const yyyy = dateObj.getFullYear();
-            const dayName = dateObj.toLocaleString('en-US', { weekday: 'long' });
 
-            // Highlight day name with yellow background
-            return `${dd}-${mm}-${yyyy}<br><span style="background-color: #ffff00; color: black; font-weight: bold; padding: 1px 4px; border-radius: 3px; font-size: 0.9em;">${dayName}</span>`;
+            return `${dd}-${mm}-${yyyy}`;
         }
 
         // For Excel / CSV / plain text (no HTML tags)
         function formatDateForExcel(dateString) {
             if (!dateString) return '';
-            const dateObj = new Date(dateString);
+            const dateObj = parseIsoDateLocal(dateString) || new Date(dateString);
             if (isNaN(dateObj.getTime())) return dateString;
 
             const dd = String(dateObj.getDate()).padStart(2, '0');
             const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
             const yyyy = dateObj.getFullYear();
-            const dayName = dateObj.toLocaleString('en-US', { weekday: 'long' });
 
-            return `${dd}-${mm}-${yyyy} (${dayName})`;
+            return `${dd}-${mm}-${yyyy}`;
         }
 
         // Fix for emailReport missing function (alias to Excel formatter)
@@ -586,6 +655,16 @@
             const parts = dateString.split('-').map(Number);
             if (parts.length !== 3 || parts.some(n => Number.isNaN(n))) return null;
             return new Date(parts[0], parts[1] - 1, parts[2]);
+        }
+
+        function formatStuffingDateHeader(dateString) {
+            if (!dateString) return '';
+            const dateObj = parseIsoDateLocal(dateString) || new Date(dateString);
+            if (isNaN(dateObj.getTime())) return dateString;
+            const dd = String(dateObj.getDate()).padStart(2, '0');
+            const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const yyyy = dateObj.getFullYear();
+            return `${dd}/${mm}/${yyyy}`;
         }
 
         function getStuffingDateDot(stuffingDate, baseDate) {
@@ -604,6 +683,73 @@
             const customerName = record.customerName || '-';
             if (!dot) return `<span style="font-weight:400; font-size:1em; white-space:nowrap;">${customerName}</span>`;
             return `<span style="font-weight:400; font-size:1em; white-space:nowrap;"><span style="color:${dot.color}; font-size:1.55em; line-height:1; vertical-align:middle; display:inline-block;">${dot.symbol}</span> ${customerName}</span>`;
+        }
+
+        function getSelectedViewDate() {
+            return document.getElementById('viewDate')?.value || '';
+        }
+
+        function getVisibleRecordsForDate(selectedDate = getSelectedViewDate()) {
+            if (!selectedDate) return [];
+            return allRecords.filter(r => {
+                if (r.stuffingDate > selectedDate) return true;
+                if (r.stuffingDate === selectedDate) {
+                    return r.entryDate === selectedDate;
+                }
+                return false;
+            });
+        }
+
+        function formatDateCompact(dateString) {
+            if (!dateString) return '';
+            const dateObj = new Date(dateString);
+            if (isNaN(dateObj.getTime())) return dateString;
+            const dd = String(dateObj.getDate()).padStart(2, '0');
+            const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const yyyy = dateObj.getFullYear();
+            return `${dd}-${mm}-${yyyy}`;
+        }
+
+        function formatPlanningQuantity(record) {
+            const c20 = parseInt(record.container20) || 0;
+            const c40 = parseInt(record.container40) || 0;
+            const cDbl20 = parseInt(record.containerDbl20) || 0;
+            const parts = [];
+            if (c20 > 0) parts.push(`${c20}x20`);
+            if (c40 > 0) parts.push(`${c40}x40`);
+            if (cDbl20 > 0) parts.push(`Double 20" X ${cDbl20}`);
+            return parts.join(', ');
+        }
+
+        function buildSalesPersonWhatsAppMessage(salesPerson, selectedDate = getSelectedViewDate()) {
+            const visibleRecords = getVisibleRecordsForDate(selectedDate)
+                .filter(r => (r.salesPerson || '').trim() === (salesPerson || '').trim())
+                .sort((a, b) => (a.stuffingDate || '').localeCompare(b.stuffingDate || '') || (a.customerName || '').localeCompare(b.customerName || ''));
+            if (!visibleRecords.length) return '';
+
+            const groupedByDate = {};
+            visibleRecords.forEach(record => {
+                const key = record.stuffingDate || '';
+                if (!groupedByDate[key]) groupedByDate[key] = [];
+                groupedByDate[key].push(record);
+            });
+
+            const sections = Object.keys(groupedByDate).sort().map(dateKey => {
+                const items = groupedByDate[dateKey].map(record => `● ${record.customerName || '-'} (${formatPlanningQuantity(record)})`);
+                return `Stuffing Date :${formatDateCompact(dateKey)}\n${items.join('\n')}`;
+            });
+
+            return `Dear Team,\n\nPlease Note Planning\n\n${sections.join('\n\n')}\n\nThanks \n${salesPerson}`;
+        }
+
+        function openSalesPersonWhatsApp(salesPerson) {
+            const message = buildSalesPersonWhatsAppMessage(salesPerson);
+            if (!message) {
+                alert("Is sales person ke liye current view me koi planning record nahi hai.");
+                return;
+            }
+            const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
+            window.open(url, '_blank');
         }
 
         // ==========================================
@@ -1104,14 +1250,19 @@
             renderTable(filteredRecords, 'hiddenReportTable'); 
         }      
 
-        function renderTable(records, targetTableId = 'reportTable') {
+                function renderTable(records, targetTableId = 'reportTable') {
             const table = document.getElementById(targetTableId);
             if (!table) {
                 console.warn(`Table with ID ${targetTableId} not found`);
                 return;
             }
             const selectedDate = document.getElementById('viewDate')?.value || '';
+            const isReportTable = (targetTableId === 'reportTable');
+            const totalCols = isReportTable ? 11 : 10;
             
+            const thead = table.querySelector('thead');
+            if (thead) thead.style.display = 'none';
+
             const tbody = table.querySelector('tbody');
             const tfoot = table.querySelector('tfoot');
             
@@ -1123,95 +1274,189 @@
             tbody.innerHTML = '';
             tfoot.innerHTML = '';
             
+            if (!records || records.length === 0) {
+                const emptyRow = tbody.insertRow();
+                const emptyCell = emptyRow.insertCell();
+                emptyCell.colSpan = totalCols;
+                emptyCell.textContent = 'No records found for the selected date.';
+                emptyCell.style.textAlign = 'center';
+                emptyCell.style.padding = '12px';
+                emptyCell.style.color = '#666';
+                return;
+            }
+            
+            // 1. Sort records: stuffingDate first, then salesPerson, then customerName
             records.sort((a, b) => {
-                // 1. Sort by Sales Person first for merged grouping
+                const dateCompare = (a.stuffingDate || '').localeCompare(b.stuffingDate || '');
+                if (dateCompare !== 0) return dateCompare;
                 const salesCompare = (a.salesPerson || '').localeCompare(b.salesPerson || '');
                 if (salesCompare !== 0) return salesCompare;
-                // 2. Then sort by stuffing date within each sales person
-                return (a.stuffingDate || '').localeCompare(b.stuffingDate || '');
+                return (a.customerName || '').localeCompare(b.customerName || '');
             });
             
+            // 2. Group records by stuffingDate
+            const groups = {};
+            records.forEach(r => {
+                const sDate = r.stuffingDate || 'Unknown';
+                if (!groups[sDate]) groups[sDate] = [];
+                groups[sDate].push(r);
+            });
+            const sortedDates = Object.keys(groups).sort();
+            
             let total20 = 0, total40 = 0, totalDbl20 = 0;
+            let globalIndex = 0;
 
-            const getSalesPersonGroupSize = (startIndex) => {
-                const salesPerson = records[startIndex]?.salesPerson || '';
+            const getSalesPersonGroupSize = (startIndex, groupRecords) => {
+                const salesPerson = groupRecords[startIndex]?.salesPerson || '';
                 let size = 1;
-                while ((startIndex + size) < records.length && (records[startIndex + size]?.salesPerson || '') === salesPerson) {
+                while ((startIndex + size) < groupRecords.length && (groupRecords[startIndex + size]?.salesPerson || '') === salesPerson) {
                     size += 1;
                 }
                 return size;
             };
 
-            records.forEach((record, index) => {
-                const row = tbody.insertRow();
+            sortedDates.forEach(dateKey => {
+                const dateRecords = groups[dateKey];
                 
-                const c20 = parseInt(record.container20) || 0;
-                const c40 = parseInt(record.container40) || 0;
-                const cDbl20 = parseInt(record.containerDbl20) || 0;
+                // Calculate total trailers for this date
+                let dateTotal20 = 0, dateTotal40 = 0, dateTotalDbl = 0;
+                dateRecords.forEach(r => {
+                    dateTotal20 += parseInt(r.container20) || 0;
+                    dateTotal40 += parseInt(r.container40) || 0;
+                    dateTotalDbl += parseInt(r.containerDbl20) || 0;
+                });
+                const dateTotalTrailers = dateTotal20 + dateTotal40 + dateTotalDbl;
                 
-                total20 += c20; total40 += c40; totalDbl20 += cDbl20;
-                
-                row.insertCell().textContent = index + 1;
-                const isSalesPersonGroupStart = index === 0 || records[index - 1].salesPerson !== record.salesPerson;
-                if (isSalesPersonGroupStart) {
-                    const salesPersonCell = row.insertCell();
-                    salesPersonCell.textContent = record.salesPerson;
-                    salesPersonCell.rowSpan = getSalesPersonGroupSize(index);
-                }
-                const customerCell = row.insertCell();
-                customerCell.innerHTML = getCustomerNameHtml(record, selectedDate);
-                customerCell.style.fontWeight = 'normal';
-                customerCell.style.whiteSpace = 'nowrap';
-                customerCell.style.wordWrap = 'normal';
-                customerCell.style.overflow = 'hidden';
-                customerCell.style.textOverflow = 'ellipsis';
-                customerCell.style.fontSize = 'inherit';
-                const locationCell = row.insertCell();
-                locationCell.textContent = record.location || '-';
-                locationCell.style.whiteSpace = 'nowrap';
-                locationCell.style.overflow = 'hidden';
-                locationCell.style.textOverflow = 'ellipsis';
-                row.insertCell().textContent = c20 > 0 ? c20 : '';
-                row.insertCell().textContent = c40 > 0 ? c40 : '';
-                row.insertCell().textContent = cDbl20 > 0 ? cDbl20 : '';
-                const dateCell = row.insertCell();
-                dateCell.innerHTML = formatDateForDisplay(record.stuffingDate);
-                const priorityCell = row.insertCell();
-                priorityCell.textContent = record.priority;
-                if (record.priority === 'High') priorityCell.classList.add('high-priority');
-                const remarksCell = row.insertCell();
-                remarksCell.textContent = record.remarks || '-';
-                remarksCell.style.textAlign = 'left';
-                remarksCell.style.color = '#0056b3';
-                remarksCell.style.fontSize = '0.82em';
-                remarksCell.style.fontWeight = '700';
-                remarksCell.style.lineHeight = '1.2';
-                
-                if (targetTableId === 'reportTable') {
-                    const actionCell = row.insertCell();
-                    actionCell.classList.add('action-cell');
+                // Group Header Row 1: Stuffing Date :: dd/mm/yyyy (Day) Total trailers
+                const groupHeaderRow = tbody.insertRow();
+                groupHeaderRow.className = 'date-group-header-row';
+                const groupHeaderCell = document.createElement('th');
+                groupHeaderCell.colSpan = totalCols;
+                groupHeaderCell.className = 'date-group-header-cell';
+                groupHeaderCell.innerHTML = `Stuffing Date :: ${formatStuffingDateHeader(dateKey)} &nbsp;&nbsp;&nbsp;&nbsp; Total trailers : ${dateTotalTrailers}`;
+                groupHeaderRow.appendChild(groupHeaderCell);
 
-                    const editLink = document.createElement('span');
-                    editLink.textContent = 'Edit';
-                    editLink.classList.add('action-link', 'edit-link');
-                    editLink.onclick = () => editRecord(record.id);
+                // Group Header Row 2: Sr No. Sales Person Customer Name Location 20" 40" Double 20" Stuffing Date Priority Remarks Actions
+                const colHeaderRow = tbody.insertRow();
+                colHeaderRow.className = 'column-header-row';
+                const colNames = [
+                    'Sr No.',
+                    'Sales Person',
+                    'Customer Name',
+                    'Location',
+                    '20"',
+                    '40"',
+                    'Double 20"',
+                    'Stuffing Date',
+                    'Priority',
+                    'Remarks'
+                ];
+                if (isReportTable) colNames.push('Actions');
+                colNames.forEach(name => {
+                    const th = document.createElement('th');
+                    th.textContent = name;
+                    colHeaderRow.appendChild(th);
+                });
 
-                    const separator = document.createElement('span');
-                    separator.textContent = '|';
-                    separator.classList.add('action-separator');
+                // Data Rows for this Date Group
+                dateRecords.forEach((record, idxInGroup) => {
+                    globalIndex += 1;
+                    const row = tbody.insertRow();
+                    
+                    const c20 = parseInt(record.container20) || 0;
+                    const c40 = parseInt(record.container40) || 0;
+                    const cDbl20 = parseInt(record.containerDbl20) || 0;
+                    
+                    total20 += c20; total40 += c40; totalDbl20 += cDbl20;
+                    
+                    // 1. Sr No.
+                    row.insertCell().textContent = globalIndex;
 
-                    const deleteLink = document.createElement('span');
-                    deleteLink.textContent = 'Delete';
-                    deleteLink.classList.add('action-link', 'delete-link');
-                    deleteLink.onclick = () => deleteRecord(record.id);
+                    // 2. Sales Person (merged within this date group)
+                    const isSalesPersonGroupStart = idxInGroup === 0 || dateRecords[idxInGroup - 1].salesPerson !== record.salesPerson;
+                    if (isSalesPersonGroupStart) {
+                        const salesPersonCell = row.insertCell();
+                        salesPersonCell.rowSpan = getSalesPersonGroupSize(idxInGroup, dateRecords);
+                        if (isReportTable) {
+                            const salesPersonLink = document.createElement('span');
+                            salesPersonLink.textContent = record.salesPerson;
+                            salesPersonLink.className = 'salesperson-link';
+                            salesPersonLink.onclick = () => openSalesPersonWhatsApp(record.salesPerson);
+                            salesPersonCell.appendChild(salesPersonLink);
+                        } else {
+                            salesPersonCell.textContent = record.salesPerson;
+                        }
+                    }
 
-                    actionCell.appendChild(editLink);
-                    actionCell.appendChild(separator);
-                    actionCell.appendChild(deleteLink);
-                } else {
-                    const ac = row.insertCell();
-                    ac.classList.add('action-col');
-                }
+                    // 3. Customer Name
+                    const customerCell = row.insertCell();
+                    customerCell.innerHTML = getCustomerNameHtml(record, selectedDate);
+                    customerCell.style.fontWeight = 'normal';
+                    customerCell.style.whiteSpace = 'nowrap';
+                    customerCell.style.wordWrap = 'normal';
+                    customerCell.style.overflow = 'hidden';
+                    customerCell.style.textOverflow = 'ellipsis';
+                    customerCell.style.fontSize = 'inherit';
+
+                    // 4. Location
+                    const locationCell = row.insertCell();
+                    locationCell.textContent = record.location || '-';
+                    locationCell.style.whiteSpace = 'nowrap';
+                    locationCell.style.overflow = 'hidden';
+                    locationCell.style.textOverflow = 'ellipsis';
+
+                    // 5. 20"
+                    row.insertCell().textContent = c20 > 0 ? c20 : '';
+                    // 6. 40"
+                    row.insertCell().textContent = c40 > 0 ? c40 : '';
+                    // 7. Double 20"
+                    row.insertCell().textContent = cDbl20 > 0 ? cDbl20 : '';
+
+                    // 8. Stuffing Date
+                    const dateCell = row.insertCell();
+                    dateCell.innerHTML = formatDateForDisplay(record.stuffingDate);
+
+                    // 9. Priority
+                    const priorityCell = row.insertCell();
+                    priorityCell.textContent = record.priority;
+                    if (record.priority === 'High') priorityCell.classList.add('high-priority');
+
+                    // 10. Remarks
+                    const remarksCell = row.insertCell();
+                    remarksCell.textContent = record.remarks || '-';
+                    remarksCell.style.textAlign = 'left';
+                    remarksCell.style.color = '#0056b3';
+                    remarksCell.style.fontSize = '0.82em';
+                    remarksCell.style.fontWeight = '700';
+                    remarksCell.style.lineHeight = '1.2';
+                    
+                    // 11. Actions (only on screen reportTable)
+                    if (isReportTable) {
+                        const actionCell = row.insertCell();
+                        actionCell.classList.add('action-cell');
+
+                        const editLink = document.createElement('span');
+                        editLink.textContent = 'Edit';
+                        editLink.classList.add('action-link', 'edit-link');
+                        editLink.onclick = () => editRecord(record.id);
+
+                        const separator = document.createElement('span');
+                        separator.textContent = '|';
+                        separator.classList.add('action-separator');
+
+                        const deleteLink = document.createElement('span');
+                        deleteLink.textContent = 'Delete';
+                        deleteLink.classList.add('action-link', 'delete-link');
+                        deleteLink.onclick = () => deleteRecord(record.id);
+
+                        actionCell.appendChild(editLink);
+                        actionCell.appendChild(separator);
+                        actionCell.appendChild(deleteLink);
+                    } else {
+                        const ac = row.insertCell();
+                        ac.classList.add('action-col');
+                    }
+                });
             });
             
             const totalTEUs = total20 + (total40 * 2) + (totalDbl20 * 2);
@@ -1228,7 +1473,7 @@
                 totalRow.insertCell().textContent = total40;
                 totalRow.insertCell().textContent = totalDbl20;
                 
-                const remainingColspan = (targetTableId === 'reportTable') ? 4 : 3;
+                const remainingColspan = isReportTable ? 4 : 3;
                 const teuCell = totalRow.insertCell();
                 teuCell.colSpan = remainingColspan;
                 teuCell.style.textAlign = 'center';
@@ -1238,7 +1483,7 @@
             }
         }
 
-        // --- CRUD Operations ---
+// --- CRUD Operations ---
 
         document.getElementById('salesEntryForm').addEventListener('submit', async function (event) {
             event.preventDefault();
@@ -1391,7 +1636,7 @@
         }
 
       // --- REPLACED EXCEL DOWNLOAD FUNCTION (HTML TABLE METHOD) ---
-      function downloadSalesDataAsExcel() {
+            function downloadSalesDataAsExcel() {
           const selectedDate = document.getElementById('viewDate').value;
           
           // NEW FILTER LOGIC APPLIED HERE AS WELL
@@ -1410,9 +1655,11 @@
       
           // Sort
           records.sort((a, b) => {
+              const dateCompare = (a.stuffingDate || '').localeCompare(b.stuffingDate || '');
+              if (dateCompare !== 0) return dateCompare;
               const salesCompare = (a.salesPerson || '').localeCompare(b.salesPerson || '');
               if (salesCompare !== 0) return salesCompare;
-              return (a.stuffingDate || '').localeCompare(b.stuffingDate || '');
+              return (a.customerName || '').localeCompare(b.customerName || '');
           });
       
           let total20 = 0, total40 = 0, totalDbl = 0;
@@ -1420,14 +1667,31 @@
           // Helper for date
           function getPlainDate(dateStr) {
               if (!dateStr) return '';
-              const d = new Date(dateStr);
+              const d = parseIsoDateLocal(dateStr) || new Date(dateStr);
               const dd = String(d.getDate()).padStart(2, '0');
               const mm = String(d.getMonth() + 1).padStart(2, '0');
               const yyyy = d.getFullYear();
-              const dayName = d.toLocaleString('en-US', { weekday: 'long' });
-              return `${dd}-${mm}-${yyyy} (${dayName})`;
+              return `${dd}-${mm}-${yyyy}`;
           }
       
+          // Group by stuffingDate
+          const excelGroups = {};
+          records.forEach(r => {
+              const sDate = r.stuffingDate || 'Unknown';
+              if (!excelGroups[sDate]) excelGroups[sDate] = [];
+              excelGroups[sDate].push(r);
+          });
+          const excelSortedDates = Object.keys(excelGroups).sort();
+
+          const getExcelSalesPersonGroupSize = (startIndex, groupRecords) => {
+              const salesPerson = groupRecords[startIndex]?.salesPerson || '';
+              let size = 1;
+              while ((startIndex + size) < groupRecords.length && (groupRecords[startIndex + size]?.salesPerson || '') === salesPerson) {
+                  size += 1;
+              }
+              return size;
+          };
+
           // Build HTML Table String for Excel
           let table = `
               <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
@@ -1458,59 +1722,69 @@
               </head>
               <body>
                   <table>
-                      <thead>
-                          <tr>
-                              <th style="width: 50px;">Sr No.</th>
-                              <th style="width: 120px;">Sales Person</th>
-                              <th style="width: 200px;">Customer Name</th>
-                              <th style="width: 100px;">Location</th>
-                              <th style="width: 30px;">20"</th>
-                              <th style="width: 30px;">40"</th>
-                              <th style="width: 80px;">Double 20"</th>
-                              <th style="width: 150px;">Stuffing Date</th>
-                              <th style="width: 80px;">Priority</th>
-                              <th style="width: 200px;">Remarks</th>
-                          </tr>
-                      </thead>
                       <tbody>
           `;
       
-          const getSalesPersonGroupSize = (startIndex) => {
-              const salesPerson = records[startIndex]?.salesPerson || '';
-              let size = 1;
-              while ((startIndex + size) < records.length && (records[startIndex + size]?.salesPerson || '') === salesPerson) {
-                  size += 1;
-              }
-              return size;
-          };
+          let excelGlobalIndex = 0;
+          excelSortedDates.forEach(dateKey => {
+              const dateRecords = excelGroups[dateKey];
+              let dateTotal20 = 0, dateTotal40 = 0, dateTotalDbl = 0;
+              dateRecords.forEach(r => {
+                  dateTotal20 += parseInt(r.container20) || 0;
+                  dateTotal40 += parseInt(r.container40) || 0;
+                  dateTotalDbl += parseInt(r.containerDbl20) || 0;
+              });
+              const dateTotalTrailers = dateTotal20 + dateTotal40 + dateTotalDbl;
 
-          records.forEach((r, i) => {
-              const c20 = parseInt(r.container20) || 0;
-              const c40 = parseInt(r.container40) || 0;
-              const cDbl = parseInt(r.containerDbl20) || 0;
-              
-              total20 += c20;
-              total40 += c40;
-              totalDbl += cDbl;
-      
-              const priorityStyle = r.priority === 'High' ? 'style="background-color: #ff9ecf;"' : '';
-              const isSalesPersonGroupStart = i === 0 || records[i - 1].salesPerson !== r.salesPerson;
-              const salesPersonCell = isSalesPersonGroupStart ? `<td rowspan="${getSalesPersonGroupSize(i)}">${r.salesPerson}</td>` : '';
-      
               table += `
-                  <tr>
-                      <td class="text-center">${i + 1}</td>
-                      ${salesPersonCell}
-                      <td style="font-weight: normal; white-space: nowrap;">${getCustomerNameHtml(r, selectedDate)}</td>
-                      <td>${r.location || '-'}</td>
-                      <td class="text-center">${c20 || ''}</td>
-                      <td class="text-center">${c40 || ''}</td>
-                      <td class="text-center">${cDbl || ''}</td>
-                      <td class="text-center">${getPlainDate(r.stuffingDate)}</td>
-                      <td class="text-center" ${priorityStyle}>${r.priority}</td>
-                      <td>${r.remarks || '-'}</td>
+                  <tr style="background-color: #e65100; color: white; font-weight: bold;">
+                      <td colspan="10" style="background-color: #e65100; color: white; font-weight: bold; padding: 6px; font-size: 12px;">
+                          Stuffing Date :: ${formatStuffingDateHeader(dateKey)} &nbsp;&nbsp;&nbsp;&nbsp; Total trailers : ${dateTotalTrailers}
+                      </td>
+                  </tr>
+                  <tr style="background-color: #333333; color: white; font-weight: bold;">
+                      <th style="background-color: #333333; color: white; width: 50px;">Sr No.</th>
+                      <th style="background-color: #333333; color: white; width: 120px;">Sales Person</th>
+                      <th style="background-color: #333333; color: white; width: 200px;">Customer Name</th>
+                      <th style="background-color: #333333; color: white; width: 100px;">Location</th>
+                      <th style="background-color: #333333; color: white; width: 30px;">20"</th>
+                      <th style="background-color: #333333; color: white; width: 30px;">40"</th>
+                      <th style="background-color: #333333; color: white; width: 80px;">Double 20"</th>
+                      <th style="background-color: #333333; color: white; width: 150px;">Stuffing Date</th>
+                      <th style="background-color: #333333; color: white; width: 80px;">Priority</th>
+                      <th style="background-color: #333333; color: white; width: 200px;">Remarks</th>
                   </tr>
               `;
+
+              dateRecords.forEach((r, i) => {
+                  excelGlobalIndex += 1;
+                  const c20 = parseInt(r.container20) || 0;
+                  const c40 = parseInt(r.container40) || 0;
+                  const cDbl = parseInt(r.containerDbl20) || 0;
+                  
+                  total20 += c20;
+                  total40 += c40;
+                  totalDbl += cDbl;
+          
+                  const priorityStyle = r.priority === 'High' ? 'style="background-color: #ff9ecf;"' : '';
+                  const isSalesPersonGroupStart = i === 0 || dateRecords[i - 1].salesPerson !== r.salesPerson;
+                  const salesPersonCell = isSalesPersonGroupStart ? `<td rowspan="${getExcelSalesPersonGroupSize(i, dateRecords)}">${r.salesPerson}</td>` : '';
+          
+                  table += `
+                      <tr>
+                          <td class="text-center">${excelGlobalIndex}</td>
+                          ${salesPersonCell}
+                          <td style="font-weight: normal; white-space: nowrap;">${getCustomerNameHtml(r, selectedDate)}</td>
+                          <td>${r.location || '-'}</td>
+                          <td class="text-center">${c20 || ''}</td>
+                          <td class="text-center">${c40 || ''}</td>
+                          <td class="text-center">${cDbl || ''}</td>
+                          <td class="text-center">${getPlainDate(r.stuffingDate)}</td>
+                          <td class="text-center" ${priorityStyle}>${r.priority}</td>
+                          <td>${r.remarks || '-'}</td>
+                      </tr>
+                  `;
+              });
           });
       
           const totalTrailers = total20 + total40 + totalDbl;
@@ -1541,7 +1815,7 @@
           document.body.removeChild(a);
       }
 
-        // --- NEW: EMAIL REPORT (OUTLOOK COPY) ---
+// --- NEW: EMAIL REPORT (OUTLOOK COPY) ---
         async function emailReport() {
             const selectedDate = document.getElementById('viewDate').value;
             
@@ -1694,53 +1968,94 @@
 
                     <!-- MAIN DATA TABLE -->
                     <table border="1" style="border-collapse: collapse; width: 100%; font-family: Arial, sans-serif; font-size: 12px; border: 1px solid black;">
-                        <tr style="background-color: #333; color: white;">
-                            <th style="padding:5px; border:1px solid black;">Sr No.</th>
-                            <th style="padding:5px; border:1px solid black;">Sales Person</th>
-                            <th style="padding:5px; border:1px solid black;">Customer Name</th>
-                            <th style="padding:5px; border:1px solid black;">Location</th>
-                            <th style="padding:5px; border:1px solid black;">20"</th>
-                            <th style="padding:5px; border:1px solid black;">40"</th>
-                            <th style="padding:5px; border:1px solid black;">Double 20"</th>
-                            <th style="padding:5px; border:1px solid black;">Stuffing Date</th>
-                            <th style="padding:5px; border:1px solid black;">Priority</th>
-                            <th style="padding:5px; border:1px solid black;">Remarks</th>
-                        </tr>`;
-            
-            const getSalesPersonGroupSize = (startIndex) => {
-                const salesPerson = visibleRecords[startIndex]?.salesPerson || '';
+                        <tbody>
+`;
+
+            // 1. Sort visibleRecords: stuffingDate first, then salesPerson, then customerName
+            visibleRecords.sort((a, b) => {
+                const dateCompare = (a.stuffingDate || '').localeCompare(b.stuffingDate || '');
+                if (dateCompare !== 0) return dateCompare;
+                const salesCompare = (a.salesPerson || '').localeCompare(b.salesPerson || '');
+                if (salesCompare !== 0) return salesCompare;
+                return (a.customerName || '').localeCompare(b.customerName || '');
+            });
+
+            // 2. Group by stuffingDate
+            const emailGroups = {};
+            visibleRecords.forEach(r => {
+                const sDate = r.stuffingDate || 'Unknown';
+                if (!emailGroups[sDate]) emailGroups[sDate] = [];
+                emailGroups[sDate].push(r);
+            });
+            const emailSortedDates = Object.keys(emailGroups).sort();
+
+            const getEmailSalesPersonGroupSize = (startIndex, groupRecords) => {
+                const salesPerson = groupRecords[startIndex]?.salesPerson || '';
                 let size = 1;
-                while ((startIndex + size) < visibleRecords.length && (visibleRecords[startIndex + size]?.salesPerson || '') === salesPerson) {
+                while ((startIndex + size) < groupRecords.length && (groupRecords[startIndex + size]?.salesPerson || '') === salesPerson) {
                     size += 1;
                 }
                 return size;
             };
 
-            visibleRecords.forEach((r, i) => {
-                const c20 = parseInt(r.container20)||0;
-                const c40 = parseInt(r.container40)||0;
-                const cDbl = parseInt(r.containerDbl20)||0;
-                
-                const priorityBg = r.priority === 'High' ? '#ff9ecf' : '#ffffff';
-                const isSalesPersonGroupStart = i === 0 || visibleRecords[i - 1].salesPerson !== r.salesPerson;
-                const salesPersonCell = isSalesPersonGroupStart
-                    ? `<td rowspan="${getSalesPersonGroupSize(i)}" style="padding:5px; border:1px solid black;">${r.salesPerson}</td>`
-                    : '';
-                
-                html += `<tr style="color: black;">
-                    <td style="text-align:center; padding:5px; border:1px solid black;">${i+1}</td>
-                    ${salesPersonCell}
-                    <td style="padding:5px; border:1px solid black; font-weight:normal; white-space:nowrap;">${getCustomerNameHtml(r, selectedDate)}</td>
-                    <td style="padding:5px; border:1px solid black;">${r.location||'-'}</td>
-                    <td style="text-align:center; padding:5px; border:1px solid black;">${c20||''}</td>
-                    <td style="text-align:center; padding:5px; border:1px solid black;">${c40||''}</td>
-                    <td style="text-align:center; padding:5px; border:1px solid black;">${cDbl||''}</td>
-                    <td style="text-align:center; padding:5px; border:1px solid black;">${formatDate(r.stuffingDate)}</td>
-                    <td style="text-align:center; padding:5px; border:1px solid black; background-color:${priorityBg};">${r.priority}</td>
-                    <td style="padding:5px; border:1px solid black;">${r.remarks||'-'}</td>
-                </tr>`;
-            });
+            let emailGlobalIndex = 0;
+            emailSortedDates.forEach(dateKey => {
+                const dateRecords = emailGroups[dateKey];
+                let dateTotal20 = 0, dateTotal40 = 0, dateTotalDbl = 0;
+                dateRecords.forEach(r => {
+                    dateTotal20 += parseInt(r.container20) || 0;
+                    dateTotal40 += parseInt(r.container40) || 0;
+                    dateTotalDbl += parseInt(r.containerDbl20) || 0;
+                });
+                const dateTotalTrailers = dateTotal20 + dateTotal40 + dateTotalDbl;
 
+                // Group Header Row 1
+                html += `<tr style="background-color: #e65100; color: white; font-weight: bold;">
+                    <td colspan="10" style="padding:6px 8px; border:1px solid black; background-color:#e65100; color:white; font-size:13px; font-weight:bold;">
+                        Stuffing Date :: ${formatStuffingDateHeader(dateKey)} &nbsp;&nbsp;&nbsp;&nbsp; Total trailers : ${dateTotalTrailers}
+                    </td>
+                </tr>`;
+
+                // Group Header Row 2
+                html += `<tr style="background-color: #333; color: white;">
+                    <th style="padding:5px; border:1px solid black;">Sr No.</th>
+                    <th style="padding:5px; border:1px solid black;">Sales Person</th>
+                    <th style="padding:5px; border:1px solid black;">Customer Name</th>
+                    <th style="padding:5px; border:1px solid black;">Location</th>
+                    <th style="padding:5px; border:1px solid black;">20"</th>
+                    <th style="padding:5px; border:1px solid black;">40"</th>
+                    <th style="padding:5px; border:1px solid black;">Double 20"</th>
+                    <th style="padding:5px; border:1px solid black;">Stuffing Date</th>
+                    <th style="padding:5px; border:1px solid black;">Priority</th>
+                    <th style="padding:5px; border:1px solid black;">Remarks</th>
+                </tr>`;
+
+                dateRecords.forEach((r, i) => {
+                    emailGlobalIndex += 1;
+                    const c20 = parseInt(r.container20)||0;
+                    const c40 = parseInt(r.container40)||0;
+                    const cDbl = parseInt(r.containerDbl20)||0;
+                    
+                    const priorityBg = r.priority === 'High' ? '#ff9ecf' : '#ffffff';
+                    const isSalesPersonGroupStart = i === 0 || dateRecords[i - 1].salesPerson !== r.salesPerson;
+                    const salesPersonCell = isSalesPersonGroupStart
+                        ? `<td rowspan="${getEmailSalesPersonGroupSize(i, dateRecords)}" style="padding:5px; border:1px solid black;">${r.salesPerson}</td>`
+                        : '';
+                    
+                    html += `<tr style="color: black;">
+                        <td style="text-align:center; padding:5px; border:1px solid black;">${emailGlobalIndex}</td>
+                        ${salesPersonCell}
+                        <td style="padding:5px; border:1px solid black; font-weight:normal; white-space:nowrap;">${getCustomerNameHtml(r, selectedDate)}</td>
+                        <td style="padding:5px; border:1px solid black;">${r.location||'-'}</td>
+                        <td style="text-align:center; padding:5px; border:1px solid black;">${c20||''}</td>
+                        <td style="text-align:center; padding:5px; border:1px solid black;">${c40||''}</td>
+                        <td style="text-align:center; padding:5px; border:1px solid black;">${cDbl||''}</td>
+                        <td style="text-align:center; padding:5px; border:1px solid black;">${formatDate(r.stuffingDate)}</td>
+                        <td style="text-align:center; padding:5px; border:1px solid black; background-color:${priorityBg};">${r.priority}</td>
+                        <td style="padding:5px; border:1px solid black;">${r.remarks||'-'}</td>
+                    </tr>`;
+                });
+            });
             html += `<tr style="background-color: #e0e0e0; font-weight: bold; color: black;">
                 <td colspan="4" style="text-align:right; padding:5px; border:1px solid black;">GRAND TOTAL:</td>
                 <td style="text-align:center; padding:5px; border:1px solid black;">${t20}</td>
@@ -1838,6 +2153,321 @@
         wrapper.style.width = 'auto';
     }
 }
-    </script>
+
+async function downloadReportAsPDF() {
+    const selectedDate = document.getElementById('viewDate').value;
+    
+    const visibleRecords = allRecords.filter(r => {
+        if (r.stuffingDate > selectedDate) return true;
+        if (r.stuffingDate === selectedDate) {
+            return r.entryDate === selectedDate;
+        }
+        return false;
+    });
+    
+    if (visibleRecords.length === 0) {
+        alert("PDF बनाने के लिए इस तारीख पर कोई डेटा नहीं है।");
+        return;
+    }
+
+    const pdfBtn = document.getElementById('downloadPdfBtn');
+    const originalBtnText = pdfBtn ? pdfBtn.textContent : '';
+    if (pdfBtn) {
+        pdfBtn.textContent = 'Generating Day-wise PDF...';
+        pdfBtn.disabled = true;
+    }
+
+    let pdfContainer = null;
+
+    try {
+        const jsPDFConstructor = window.jspdf ? window.jspdf.jsPDF : window.jsPDF;
+        if (!jsPDFConstructor) {
+            alert("jsPDF library load nahi ho saki. Please check internet connection.");
+            return;
+        }
+
+        // 1. Sort records: stuffingDate first, then salesPerson, then customerName
+        visibleRecords.sort((a, b) => {
+            const dateCompare = (a.stuffingDate || '').localeCompare(b.stuffingDate || '');
+            if (dateCompare !== 0) return dateCompare;
+            const salesCompare = (a.salesPerson || '').localeCompare(b.salesPerson || '');
+            if (salesCompare !== 0) return salesCompare;
+            return (a.customerName || '').localeCompare(b.customerName || '');
+        });
+
+        // 2. Group records by stuffingDate
+        const groups = {};
+        visibleRecords.forEach(r => {
+            const sDate = r.stuffingDate || 'Unknown';
+            if (!groups[sDate]) groups[sDate] = [];
+            groups[sDate].push(r);
+        });
+        const sortedDates = Object.keys(groups).sort();
+
+        // 3. Grand Totals
+        let grand20 = 0, grand40 = 0, grandDbl = 0;
+        visibleRecords.forEach(r => {
+            grand20 += parseInt(r.container20) || 0;
+            grand40 += parseInt(r.container40) || 0;
+            grandDbl += parseInt(r.containerDbl20) || 0;
+        });
+        const grandTrailers = grand20 + grand40 + grandDbl;
+        const grandTEUs = grand20 + (grand40 * 2) + (grandDbl * 2);
+
+        // 4. Create temporary hidden container for rendering each day's page
+        pdfContainer = document.createElement('div');
+        pdfContainer.id = 'pdfRenderContainer';
+        pdfContainer.style.position = 'absolute';
+        pdfContainer.style.left = '-9999px';
+        pdfContainer.style.top = '0';
+        pdfContainer.style.width = '1050px';
+        pdfContainer.style.backgroundColor = '#ffffff';
+        pdfContainer.style.padding = '25px 30px';
+        pdfContainer.style.boxSizing = 'border-box';
+        pdfContainer.style.fontFamily = "'Segoe UI', Arial, sans-serif";
+        pdfContainer.style.color = '#333';
+        document.body.appendChild(pdfContainer);
+
+        // 5. Initialize Landscape A4 PDF
+        const pdf = new jsPDFConstructor({
+            orientation: 'landscape',
+            unit: 'mm',
+            format: 'a4'
+        });
+
+        const pageWidth = 297;
+        const pageHeight = 210;
+        const margin = 8;
+        const printableWidth = pageWidth - (margin * 2); // 281 mm
+        const printableHeight = pageHeight - (margin * 2); // 194 mm
+
+        const getSalesPersonGroupSize = (startIndex, groupRecords) => {
+            const salesPerson = groupRecords[startIndex]?.salesPerson || '';
+            let size = 1;
+            while ((startIndex + size) < groupRecords.length && (groupRecords[startIndex + size]?.salesPerson || '') === salesPerson) {
+                size += 1;
+            }
+            return size;
+        };
+
+        let runningGlobalIndex = 0;
+        let pdfPageCount = 0;
+
+        for (let dIndex = 0; dIndex < sortedDates.length; dIndex++) {
+            const dateKey = sortedDates[dIndex];
+            const dateRecords = groups[dateKey];
+            const isFirstDay = (dIndex === 0);
+            const isLastDay = (dIndex === sortedDates.length - 1);
+
+            let day20 = 0, day40 = 0, dayDbl = 0;
+            dateRecords.forEach(r => {
+                day20 += parseInt(r.container20) || 0;
+                day40 += parseInt(r.container40) || 0;
+                dayDbl += parseInt(r.containerDbl20) || 0;
+            });
+            const dayTrailers = day20 + day40 + dayDbl;
+            const dayTEUs = day20 + (day40 * 2) + (dayDbl * 2);
+
+            // Build Page Header
+            let pageHeaderHtml = '';
+            if (isFirstDay) {
+                pageHeaderHtml = `
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 3px solid #007bff; padding-bottom: 15px; gap: 20px;">
+                        <div style="flex: 1;">
+                            <div style="font-size: 24px; font-weight: bold; color: #007bff; margin-bottom: 8px;">
+                                HTPL Daily EXIM Movement Planning
+                            </div>
+                            <div style="font-size: 16px; font-weight: 600; color: #333; margin-bottom: 12px;">
+                                ${document.getElementById('reportDateHeader')?.innerHTML || selectedDate}
+                            </div>
+                            <div style="max-width: 380px;">
+                                ${document.getElementById('displayStuffingSummary')?.innerHTML || ''}
+                            </div>
+                        </div>
+                        <div style="flex: 1; display: flex; justify-content: flex-end;">
+                            ${document.getElementById('displaySummarySection')?.innerHTML || ''}
+                        </div>
+                    </div>
+                `;
+            } else {
+                pageHeaderHtml = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 3px solid #007bff; padding-bottom: 10px;">
+                        <div>
+                            <div style="font-size: 24px; font-weight: bold; color: #007bff;">
+                                HTPL Daily EXIM Movement Planning
+                            </div>
+                            <div style="font-size: 14px; font-weight: 600; color: #555; margin-top: 4px;">
+                                Planning View Date: ${formatDateForExcel(selectedDate)}
+                            </div>
+                        </div>
+                        <div style="text-align: right; background: #e3f2fd; border: 1px solid #90caf9; padding: 6px 14px; border-radius: 4px;">
+                            <div style="font-size: 14px; font-weight: bold; color: #0056b3;">
+                                Stuffing Date: ${formatStuffingDateHeader(dateKey)}
+                            </div>
+                            <div style="font-size: 12px; font-weight: 600; color: #333;">
+                                Day Trailers: ${dayTrailers} &nbsp;|&nbsp; Day TEUs: ${dayTEUs}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Build Rows for this day
+            let rowsHtml = '';
+            dateRecords.forEach((record, idx) => {
+                runningGlobalIndex += 1;
+                const c20 = parseInt(record.container20) || 0;
+                const c40 = parseInt(record.container40) || 0;
+                const cDbl20 = parseInt(record.containerDbl20) || 0;
+
+                const isSalesPersonGroupStart = idx === 0 || dateRecords[idx - 1].salesPerson !== record.salesPerson;
+                const spCell = isSalesPersonGroupStart
+                    ? `<td rowspan="${getSalesPersonGroupSize(idx, dateRecords)}" style="border: 1px solid #333; padding: 6px 8px; font-weight: bold; vertical-align: middle; background-color: #fff;">${record.salesPerson || '-'}</td>`
+                    : '';
+
+                const priorityBg = record.priority === 'High' ? 'background-color: #ff9ecf !important;' : '';
+                const rowBg = idx % 2 === 1 ? 'background-color: #f8f8f8;' : 'background-color: #ffffff;';
+
+                rowsHtml += `
+                    <tr style="${rowBg}">
+                        <td style="text-align: center; border: 1px solid #333; padding: 6px 4px; font-weight: bold;">${runningGlobalIndex}</td>
+                        ${spCell}
+                        <td style="border: 1px solid #333; padding: 6px 8px; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${getCustomerNameHtml(record, selectedDate)}</td>
+                        <td style="border: 1px solid #333; padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${record.location || '-'}</td>
+                        <td style="text-align: center; border: 1px solid #333; padding: 6px 2px; font-weight: bold;">${c20 > 0 ? c20 : ''}</td>
+                        <td style="text-align: center; border: 1px solid #333; padding: 6px 2px; font-weight: bold;">${c40 > 0 ? c40 : ''}</td>
+                        <td style="text-align: center; border: 1px solid #333; padding: 6px 2px; font-weight: bold;">${cDbl20 > 0 ? cDbl20 : ''}</td>
+                        <td style="text-align: center; border: 1px solid #333; padding: 6px 4px; font-weight: bold;">${formatDateForDisplay(record.stuffingDate)}</td>
+                        <td style="text-align: center; border: 1px solid #333; padding: 6px 4px; font-weight: bold; ${priorityBg}">${record.priority || 'Normal'}</td>
+                        <td style="border: 1px solid #333; padding: 6px 8px; color: #0056b3; font-size: 0.82em; font-weight: 700; line-height: 1.2;">${record.remarks || '-'}</td>
+                    </tr>
+                `;
+            });
+
+            // Build Full Day Page Container
+            pdfContainer.innerHTML = `
+                ${pageHeaderHtml}
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px; background-color: white; table-layout: fixed;">
+                    <colgroup>
+                        <col style="width: 54px;">
+                        <col style="width: 90px;">
+                        <col style="width: 260px;">
+                        <col style="width: 145px;">
+                        <col style="width: 34px;">
+                        <col style="width: 34px;">
+                        <col style="width: 70px;">
+                        <col style="width: 95px;">
+                        <col style="width: 80px;">
+                        <col style="width: 120px;">
+                    </colgroup>
+                    <thead>
+                        <tr style="background-color: #e65100;">
+                            <th colspan="10" style="background-color: #e65100; color: #ffffff; font-size: 14px; font-weight: bold; padding: 8px 12px; text-align: left; border: 1px solid #b73c00; letter-spacing: 0.3px;">
+                                Stuffing Date :: ${formatStuffingDateHeader(dateKey)} &nbsp;&nbsp;&nbsp;&nbsp; Total trailers : ${dayTrailers}
+                            </th>
+                        </tr>
+                        <tr style="background-color: #333333; color: white;">
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; background-color: #333; color: white;">Sr No.</th>
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; background-color: #333; color: white;">Sales Person</th>
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; background-color: #333; color: white;">Customer Name</th>
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; background-color: #333; color: white;">Location</th>
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; text-align: center; background-color: #333; color: white;">20"</th>
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; text-align: center; background-color: #333; color: white;">40"</th>
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; text-align: center; background-color: #333; color: white;">Double 20"</th>
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; text-align: center; background-color: #333; color: white;">Stuffing Date</th>
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; text-align: center; background-color: #333; color: white;">Priority</th>
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; background-color: #333; color: white;">Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr style="background-color: #e0e0e0; font-weight: bold; color: black;">
+                            <td colspan="4" style="text-align: right; padding: 6px 8px; border: 1px solid #333;">DAY TOTAL:</td>
+                            <td style="text-align: center; padding: 6px 8px; border: 1px solid #333;">${day20 || '-'}</td>
+                            <td style="text-align: center; padding: 6px 8px; border: 1px solid #333;">${day40 || '-'}</td>
+                            <td style="text-align: center; padding: 6px 8px; border: 1px solid #333;">${dayDbl || '-'}</td>
+                            <td colspan="3" style="text-align: center; background-color: #d1e7dd; color: #0f5132; padding: 6px 8px; border: 1px solid #333;">TOTAL TEUs: ${dayTEUs} &nbsp;&nbsp;|&nbsp;&nbsp; TRAILERS: ${dayTrailers}</td>
+                        </tr>
+                        ${isLastDay ? `
+                        <tr style="background-color: #333333; font-weight: bold; color: white;">
+                            <td colspan="4" style="text-align: right; padding: 7px 8px; border: 1px solid #333; color: white; background-color: #333;">GRAND TOTAL:</td>
+                            <td style="text-align: center; padding: 7px 8px; border: 1px solid #333; color: white; background-color: #333;">${grand20}</td>
+                            <td style="text-align: center; padding: 7px 8px; border: 1px solid #333; color: white; background-color: #333;">${grand40}</td>
+                            <td style="text-align: center; padding: 7px 8px; border: 1px solid #333; color: white; background-color: #333;">${grandDbl}</td>
+                            <td colspan="3" style="text-align: center; background-color: #198754; color: white; padding: 7px 8px; border: 1px solid #333;">TOTAL TEUs: ${grandTEUs} &nbsp;&nbsp;|&nbsp;&nbsp; TRAILERS: ${grandTrailers}</td>
+                        </tr>` : ''}
+                    </tfoot>
+                </table>
+            `;
+
+            // Wait a moment for DOM layout
+            await new Promise(resolve => setTimeout(resolve, 80));
+
+            const canvas = await html2canvas(pdfContainer, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+                windowWidth: 1100
+            });
+
+            const totalPdfHeight = (canvas.height * printableWidth) / canvas.width;
+
+            // If this is NOT the first page of the document, add a new page for this day!
+            if (pdfPageCount > 0) {
+                pdf.addPage();
+            }
+
+            if (totalPdfHeight <= printableHeight) {
+                const imgData = canvas.toDataURL('image/png');
+                pdf.addImage(imgData, 'PNG', margin, margin, printableWidth, totalPdfHeight, undefined, 'FAST');
+                pdfPageCount++;
+            } else {
+                // If a single day exceeds 1 landscape page, slice it into sub-pages
+                const pageCanvasHeight = (canvas.width * printableHeight) / printableWidth;
+                let sourceY = 0;
+                let sliceIdx = 0;
+                while (sourceY < canvas.height) {
+                    if (sliceIdx > 0) {
+                        pdf.addPage();
+                    }
+                    const sliceCanvas = document.createElement('canvas');
+                    sliceCanvas.width = canvas.width;
+                    const currentSliceHeight = Math.min(pageCanvasHeight, canvas.height - sourceY);
+                    sliceCanvas.height = currentSliceHeight;
+                    const ctx = sliceCanvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+                    ctx.drawImage(canvas, 0, sourceY, canvas.width, currentSliceHeight, 0, 0, canvas.width, currentSliceHeight);
+
+                    const sliceImgData = sliceCanvas.toDataURL('image/png');
+                    const slicePdfHeight = (currentSliceHeight * printableWidth) / canvas.width;
+                    pdf.addImage(sliceImgData, 'PNG', margin, margin, printableWidth, slicePdfHeight, undefined, 'FAST');
+
+                    sourceY += pageCanvasHeight;
+                    sliceIdx++;
+                    pdfPageCount++;
+                }
+            }
+        }
+
+        pdf.save(`Export_Planning_${selectedDate}.pdf`);
+        alert("✅ Day-wise PDF सफलतापूर्वक डाउनलोड हो गया है।");
+    } catch (err) {
+        console.error("PDF generation error:", err);
+        alert("PDF बनाने में समस्या आई। कृपया दोबारा प्रयास करें।");
+    } finally {
+        if (pdfContainer && pdfContainer.parentNode) {
+            pdfContainer.parentNode.removeChild(pdfContainer);
+        }
+        if (pdfBtn) {
+            pdfBtn.textContent = originalBtnText;
+            pdfBtn.disabled = false;
+        }
+    }
+}
+</script>
 </body>
 </html>
