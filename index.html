@@ -101,6 +101,150 @@
         #downloadPdfBtn { background-color: #e74c3c; }
         #downloadPdfBtn:hover { background-color: #c0392b; }
 
+        /* Online / Offline Mode Bar */
+        .sync-mode-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            background: #f1f5f9;
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 8px 14px;
+            margin-bottom: 12px;
+        }
+        .sync-mode-left, .sync-mode-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .mode-toggle-group {
+            display: inline-flex;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 2px solid #94a3b8;
+            background: #e2e8f0;
+        }
+        .mode-btn {
+            border: none;
+            padding: 6px 14px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+            background: transparent;
+            color: #475569;
+            transition: all 0.2s ease;
+        }
+        .mode-btn:hover {
+            background: rgba(255,255,255,0.6);
+        }
+        .mode-btn.active-online {
+            background-color: #16a34a;
+            color: #ffffff;
+        }
+        .mode-btn.active-offline {
+            background-color: #ea580c;
+            color: #ffffff;
+        }
+        .sync-status-badge {
+            font-size: 0.8rem;
+            font-weight: bold;
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+        .status-online {
+            background-color: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+        .status-offline {
+            background-color: #ffedd5;
+            color: #9a3412;
+            border: 1px solid #fdba74;
+        }
+        .status-warning {
+            background-color: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fcd34d;
+        }
+        .pending-badge {
+            background-color: #dc2626;
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: bold;
+            padding: 5px 11px;
+            border-radius: 999px;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .pending-badge:hover {
+            background-color: #b91c1c;
+        }
+        #pendingSyncModal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+        .pending-modal-box {
+            background: #ffffff;
+            border-radius: 8px;
+            max-width: 780px;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+        .pending-modal-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+            margin-top: 10px;
+        }
+        .pending-modal-table th, .pending-modal-table td {
+            border: 1px solid #cbd5e1;
+            padding: 6px 8px;
+            text-align: left;
+        }
+        .pending-modal-table th {
+            background: #1e293b;
+            color: #ffffff;
+        }
+        .offline-row-tag {
+            display: inline-block;
+            background-color: #ea580c;
+            color: #ffffff;
+            font-size: 0.62rem;
+            font-weight: bold;
+            padding: 1px 5px;
+            border-radius: 3px;
+            margin-right: 2px;
+            vertical-align: middle;
+            line-height: 1.2;
+        }
+        .offline-backup-btn {
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.78rem;
+            font-weight: bold;
+            cursor: pointer;
+            color: #ffffff;
+            transition: background-color 0.2s;
+        }
+        #downloadOfflineBtn { background-color: #0284c7; }
+        #downloadOfflineBtn:hover { background-color: #0369a1; }
+        #restoreOfflineBtn { background-color: #7c3aed; }
+        #restoreOfflineBtn:hover { background-color: #6d28d9; }
+
         /* Master Management Styles */
         #masterContainer { display: none; margin-top: 20px; padding: 15px; border: 3px solid #6610f2; border-radius: 8px; background-color: #f3e5f5; }
         #masterContainer h2 { color: #4a148c; text-align: center; }
@@ -173,8 +317,8 @@
         /* Column Widths */
         #reportTable th:nth-child(1), #reportTable td:nth-child(1) { width: 54px; min-width: 54px; max-width: 54px; text-align: center; white-space: nowrap; } /* Sr No */
         #reportTable th:nth-child(2), #reportTable td:nth-child(2) { width: 86px; min-width: 86px; max-width: 86px; } /* Sales Person */
-        #reportTable th:nth-child(3), #reportTable td:nth-child(3) { width: 260px; min-width: 260px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; } /* Customer Name */
-        #reportTable th:nth-child(4), #reportTable td:nth-child(4) { width: 145px; min-width: 145px; max-width: 145px; overflow: hidden; text-overflow: ellipsis; } /* Location */
+        #reportTable th:nth-child(3), #reportTable td:nth-child(3) { width: 236px; min-width: 236px; max-width: 236px; overflow: hidden; text-overflow: ellipsis; } /* Customer Name */
+        #reportTable th:nth-child(4), #reportTable td:nth-child(4) { width: 133px; min-width: 133px; max-width: 133px; overflow: hidden; text-overflow: ellipsis; } /* Location */
         #reportTable th:nth-child(5), #reportTable td:nth-child(5) { width: 26px !important; min-width: 26px !important; max-width: 26px !important; text-align: center; padding-left: 1px !important; padding-right: 1px !important; } /* 20 */
         #reportTable th:nth-child(6), #reportTable td:nth-child(6) { width: 26px !important; min-width: 26px !important; max-width: 26px !important; text-align: center; padding-left: 1px !important; padding-right: 1px !important; } /* 40 */
         #reportTable th:nth-child(7), #reportTable td:nth-child(7) { width: 66px; min-width: 66px; text-align: center; } /* Dbl */
@@ -182,7 +326,7 @@
         #reportTable th:nth-child(9), #reportTable td:nth-child(9) { width: 74px; min-width: 74px; text-align: center; } /* Priority */
         #reportTable th:nth-child(10), #reportTable td:nth-child(10) { width: 114px; min-width: 114px; } /* Remarks */
         #reportTable td:nth-child(10) { text-align: left !important; color: #0056b3; font-size: 0.82em; font-weight: 700; line-height: 1.2; }
-        #reportTable th:nth-child(11), #reportTable td:nth-child(11) { width: 88px; min-width: 88px; max-width: 88px; text-align: center; padding-left: 2px; padding-right: 2px; } /* Actions */
+        #reportTable th:nth-child(11), #reportTable td:nth-child(11) { width: 124px; min-width: 124px; max-width: 124px; text-align: center; padding-left: 3px; padding-right: 3px; } /* Actions */
         
         #reportTable tbody tr:nth-child(even) { background-color: #f8f8f8; }
         #reportTable .high-priority { background-color: #ff9ecf !important; }
@@ -379,6 +523,25 @@
         </div>
 
         <div id="mainAppContent">
+            <!-- ONLINE / OFFLINE MODE BAR -->
+            <div class="sync-mode-bar" id="syncModeBar">
+                <div class="sync-mode-left">
+                    <span style="font-weight:bold; font-size:0.9rem; color:#1e293b;">Mode:</span>
+                    <div class="mode-toggle-group">
+                        <button type="button" id="modeOnlineBtn" class="mode-btn active-online" onclick="setConnectionMode('online')">🟢 Online</button>
+                        <button type="button" id="modeOfflineBtn" class="mode-btn" onclick="setConnectionMode('offline')">🟠 Offline</button>
+                    </div>
+                    <span id="syncStatusText" class="sync-status-badge status-online">Online (Last 1 Month Sync)</span>
+                </div>
+                <div class="sync-mode-right">
+                    <button type="button" id="offlinePendingBadge" class="pending-badge" style="display:none;" onclick="openPendingSyncModal()" title="Click to view or remove pending offline items">Pending Sync: 0</button>
+                    <button type="button" id="downloadOfflineBtn" class="offline-backup-btn" onclick="downloadOfflineData()">⬇ Download Offline Data</button>
+                    <button type="button" id="restoreOfflineBtn" class="offline-backup-btn" onclick="triggerRestoreOfflineData()">⬆ Restore Offline Data</button>
+                    <input type="file" id="restoreOfflineFileInput" accept=".json" style="display:none;" onchange="handleRestoreOfflineFile(event)">
+                    <span id="loadedRangeText" style="font-size:0.78rem; color:#475569; font-weight:bold;"></span>
+                </div>
+            </div>
+
             <div class="entry-container">
                 <h2 id="entryHeader">Daily Export Planning</h2>
                 <form id="salesEntryForm">
@@ -493,15 +656,15 @@
                         <colgroup>
                             <col style="width: 54px;">
                             <col style="width: 86px;">
-                            <col style="width: 260px;">
-                            <col style="width: 145px;">
+                            <col style="width: 236px;">
+                            <col style="width: 133px;">
                             <col style="width: 26px;">
                             <col style="width: 26px;">
                             <col style="width: 66px;">
                             <col style="width: 92px;">
                             <col style="width: 74px;">
                             <col style="width: 114px;">
-                            <col style="width: 88px;">
+                            <col style="width: 124px;">
                         </colgroup>
                         <thead>
                             <tr>
@@ -522,6 +685,21 @@
                         <tfoot></tfoot>
                     </table>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PENDING OFFLINE SYNC MODAL -->
+    <div id="pendingSyncModal" onclick="if (event.target === this) closePendingSyncModal();">
+        <div class="pending-modal-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:8px;">
+                <h3 style="margin:0; color:#dc2626; font-size:1.1rem;">Pending Offline Sync Items</h3>
+                <button type="button" onclick="closePendingSyncModal()" style="background:#dc3545; color:#fff; border:none; border-radius:4px; padding:4px 10px; font-weight:bold; cursor:pointer;">Close X</button>
+            </div>
+            <div id="pendingSyncModalBody" style="margin-top:10px;"></div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px; border-top:1px solid #e2e8f0; padding-top:10px;">
+                <button type="button" onclick="syncNowFromModal()" style="background:#16a34a; color:#fff; border:none; border-radius:5px; padding:7px 14px; font-weight:bold; cursor:pointer;">🟢 Sync Now (Go Online)</button>
+                <button type="button" onclick="closePendingSyncModal()" style="background:#64748b; color:#fff; border:none; border-radius:5px; padding:7px 14px; font-weight:bold; cursor:pointer;">Close</button>
             </div>
         </div>
     </div>
@@ -602,9 +780,640 @@
         const SALES_COLLECTION = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('sales_records');
         const MASTER_COLLECTION = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('customer_masters');
 
-        // Local cache
+        // Local cache & Offline/Online Sync State
+        const STORAGE_KEYS = {
+            CACHED_ONLINE: 'exportPlanning_cachedOnlineRecords_v1',
+            CACHED_MASTERS: 'exportPlanning_cachedMasterData_v1',
+            OFFLINE_NEW: 'exportPlanning_offlineNewRecords_v1',
+            OFFLINE_EDITS: 'exportPlanning_offlineEdits_v1',
+            OFFLINE_DELETES: 'exportPlanning_offlineDeletes_v1'
+        };
+
         let allRecords = [];
+        let onlineRecords = [];
         let masterData = {}; // Format: { "CUSTOMER_NAME": { locations: ["LOC1"], salesPerson: "Name" } }
+        let offlineNewRecords = [];
+        let offlineEdits = {};
+        let offlineDeletes = [];
+
+        let connectionMode = 'online'; // Auto-selected to Online
+        let salesUnsubscribe = null;
+        let masterUnsubscribe = null;
+        let isSyncingOffline = false;
+        let currentLoadedSinceDate = '';
+
+        function getDaysAgoISO(days) {
+            const d = new Date();
+            d.setDate(d.getDate() - days);
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function safeJsonParse(raw, fallback) {
+            try {
+                return raw ? JSON.parse(raw) : fallback;
+            } catch (e) {
+                return fallback;
+            }
+        }
+
+        function loadLocalStorageState() {
+            onlineRecords = safeJsonParse(localStorage.getItem(STORAGE_KEYS.CACHED_ONLINE), []);
+            const cachedMasters = safeJsonParse(localStorage.getItem(STORAGE_KEYS.CACHED_MASTERS), {});
+            if (cachedMasters && typeof cachedMasters === 'object' && Object.keys(masterData).length === 0) {
+                masterData = cachedMasters;
+            }
+            const rawNew = safeJsonParse(localStorage.getItem(STORAGE_KEYS.OFFLINE_NEW), []);
+            offlineNewRecords = Array.isArray(rawNew) ? rawNew.filter(x => x && x.tempId && x.data) : [];
+            const rawEdits = safeJsonParse(localStorage.getItem(STORAGE_KEYS.OFFLINE_EDITS), {});
+            offlineEdits = (rawEdits && typeof rawEdits === 'object' && !Array.isArray(rawEdits)) ? rawEdits : {};
+            const rawDeletes = safeJsonParse(localStorage.getItem(STORAGE_KEYS.OFFLINE_DELETES), []);
+            offlineDeletes = Array.isArray(rawDeletes) ? Array.from(new Set(rawDeletes.filter(Boolean))) : [];
+        }
+
+        function saveOfflineQueue() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.OFFLINE_NEW, JSON.stringify(offlineNewRecords));
+                localStorage.setItem(STORAGE_KEYS.OFFLINE_EDITS, JSON.stringify(offlineEdits));
+                localStorage.setItem(STORAGE_KEYS.OFFLINE_DELETES, JSON.stringify(offlineDeletes));
+            } catch (e) {
+                console.error("LocalStorage save error:", e);
+            }
+            updateConnectionModeUI();
+        }
+
+        function saveCachedOnlineRecords() {
+            try {
+                const serializable = onlineRecords.map(r => {
+                    const copy = { ...r };
+                    if (copy.timestamp && typeof copy.timestamp === 'object') {
+                        delete copy.timestamp;
+                    }
+                    return copy;
+                });
+                localStorage.setItem(STORAGE_KEYS.CACHED_ONLINE, JSON.stringify(serializable));
+            } catch (e) {
+                console.warn("Could not cache online records:", e);
+            }
+        }
+
+        function saveCachedMasters() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.CACHED_MASTERS, JSON.stringify(masterData));
+            } catch (e) {
+                console.warn("Could not cache master data:", e);
+            }
+        }
+
+        function getPendingOfflineCount() {
+            return offlineNewRecords.length + Object.keys(offlineEdits).length + offlineDeletes.length;
+        }
+
+        function rebuildMergedRecords() {
+            const deleteSet = new Set(offlineDeletes);
+            const merged = [];
+
+            onlineRecords.forEach(r => {
+                if (deleteSet.has(r.id)) return;
+                if (offlineEdits[r.id]) {
+                    merged.push({
+                        ...r,
+                        ...offlineEdits[r.id],
+                        id: r.id,
+                        isOfflineEdited: true
+                    });
+                } else {
+                    merged.push(r);
+                }
+            });
+
+            offlineNewRecords.forEach(item => {
+                merged.push({
+                    ...item.data,
+                    id: item.tempId,
+                    isOfflinePending: true
+                });
+            });
+
+            allRecords = merged;
+            updateTableDisplay();
+        }
+
+        function updateConnectionModeUI(customStatusText = null, isWarning = false) {
+            const onlineBtn = document.getElementById('modeOnlineBtn');
+            const offlineBtn = document.getElementById('modeOfflineBtn');
+            const statusText = document.getElementById('syncStatusText');
+            const pendingBadge = document.getElementById('offlinePendingBadge');
+            const rangeText = document.getElementById('loadedRangeText');
+
+            if (onlineBtn && offlineBtn) {
+                onlineBtn.classList.toggle('active-online', connectionMode === 'online');
+                offlineBtn.classList.toggle('active-offline', connectionMode === 'offline');
+            }
+
+            const pendingCount = getPendingOfflineCount();
+            if (pendingBadge) {
+                if (pendingCount > 0) {
+                    pendingBadge.style.display = 'inline-block';
+                    pendingBadge.textContent = `Pending Sync: ${pendingCount} (View)`;
+                } else {
+                    pendingBadge.style.display = 'none';
+                }
+            }
+
+            if (statusText) {
+                statusText.classList.remove('status-online', 'status-offline', 'status-warning');
+                if (isWarning) {
+                    statusText.classList.add('status-warning');
+                    statusText.textContent = customStatusText || 'Quota / Network Issue';
+                } else if (connectionMode === 'online') {
+                    statusText.classList.add('status-online');
+                    statusText.textContent = customStatusText || 'Online (Last 1 Month Sync)';
+                } else {
+                    statusText.classList.add('status-offline');
+                    statusText.textContent = customStatusText || 'Offline Mode (Local Save)';
+                }
+            }
+
+            if (rangeText && currentLoadedSinceDate) {
+                rangeText.textContent = `Data From: ${formatDateCompact(currentLoadedSinceDate)}`;
+            }
+        }
+
+        function withTimeout(promise, ms = 8000, errorMsg = 'Request timed out (Firebase Quota / Network issue)') {
+            return Promise.race([
+                promise,
+                new Promise((_, reject) => setTimeout(() => reject(new Error(errorMsg)), ms))
+            ]);
+        }
+
+        function isQuotaOrNetworkError(err) {
+            if (!err) return false;
+            const code = (err.code || '').toLowerCase();
+            const msg = (err.message || '').toLowerCase();
+            return code.includes('resource-exhausted') ||
+                msg.includes('quota') ||
+                msg.includes('resource-exhausted') ||
+                msg.includes('timed out') ||
+                msg.includes('unavailable') ||
+                !navigator.onLine;
+        }
+
+        function detachFirestoreListeners() {
+            if (salesUnsubscribe) {
+                salesUnsubscribe();
+                salesUnsubscribe = null;
+            }
+            if (masterUnsubscribe) {
+                masterUnsubscribe();
+                masterUnsubscribe = null;
+            }
+        }
+
+        function attachSalesListener(sinceDate = currentLoadedSinceDate || getDaysAgoISO(30)) {
+            if (connectionMode !== 'online') return;
+            currentLoadedSinceDate = sinceDate;
+            if (salesUnsubscribe) {
+                salesUnsubscribe();
+                salesUnsubscribe = null;
+            }
+            updateConnectionModeUI();
+
+            salesUnsubscribe = SALES_COLLECTION
+                .where('stuffingDate', '>=', sinceDate)
+                .onSnapshot((snapshot) => {
+                    onlineRecords = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    saveCachedOnlineRecords();
+                    rebuildMergedRecords();
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                    updateConnectionModeUI();
+                }, (error) => {
+                    console.error("Sales Data Error:", error);
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                    rebuildMergedRecords();
+                    if (isQuotaOrNetworkError(error)) {
+                        updateConnectionModeUI('⚠️ Firebase Quota Full / Offline Cache Loaded', true);
+                    } else {
+                        updateConnectionModeUI('⚠️ Sync Error - Showing Cached Data', true);
+                    }
+                });
+        }
+
+        function attachMasterListener() {
+            if (connectionMode !== 'online') return;
+            if (masterUnsubscribe) {
+                masterUnsubscribe();
+                masterUnsubscribe = null;
+            }
+
+            masterUnsubscribe = MASTER_COLLECTION.onSnapshot((snapshot) => {
+                masterData = {};
+                snapshot.docs.forEach(doc => {
+                    masterData[doc.id] = doc.data();
+                });
+                saveCachedMasters();
+                renderMasterTable();
+            }, (error) => {
+                console.error("Master Data Error:", error);
+            });
+        }
+
+        async function syncOfflineToOnline({ silent = false } = {}) {
+            const totalPending = getPendingOfflineCount();
+            if (totalPending === 0) return { syncedCount: 0, failed: false };
+            if (isSyncingOffline) return { syncedCount: 0, failed: false };
+
+            isSyncingOffline = true;
+            let syncedCount = 0;
+
+            try {
+                updateConnectionModeUI(`Syncing ${totalPending} offline item(s)...`, false);
+
+                if (!auth.currentUser) {
+                    await withTimeout(auth.signInAnonymously(), 8000, 'Auth timeout');
+                }
+
+                // 1. Sync New Records
+                while (offlineNewRecords.length > 0) {
+                    const item = offlineNewRecords[0];
+                    const payload = {
+                        ...item.data,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    };
+                    delete payload.offlineSavedAt;
+
+                    await withTimeout(SALES_COLLECTION.add(payload), 8000, 'Firebase write timeout / Quota exceeded');
+                    try {
+                        await updateMasterData(payload.customerName, payload.location, payload.salesPerson);
+                    } catch (mErr) {
+                        console.warn("Master sync skipped:", mErr);
+                    }
+                    offlineNewRecords.shift();
+                    saveOfflineQueue();
+                    syncedCount++;
+                }
+
+                // 2. Sync Offline Edits
+                const editIds = Object.keys(offlineEdits);
+                for (const docId of editIds) {
+                    const editData = offlineEdits[docId];
+                    const payload = {
+                        ...editData,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    };
+                    delete payload.offlineSavedAt;
+
+                    await withTimeout(SALES_COLLECTION.doc(docId).update(payload), 8000, 'Firebase update timeout / Quota exceeded');
+                    try {
+                        await updateMasterData(payload.customerName, payload.location, payload.salesPerson);
+                    } catch (mErr) {
+                        console.warn("Master sync skipped:", mErr);
+                    }
+                    delete offlineEdits[docId];
+                    saveOfflineQueue();
+                    syncedCount++;
+                }
+
+                // 3. Sync Offline Deletes
+                while (offlineDeletes.length > 0) {
+                    const docId = offlineDeletes[0];
+                    await withTimeout(SALES_COLLECTION.doc(docId).delete(), 8000, 'Firebase delete timeout / Quota exceeded');
+                    offlineDeletes.shift();
+                    saveOfflineQueue();
+                    syncedCount++;
+                }
+
+                if (!silent && syncedCount > 0) {
+                    alert(`✅ ${syncedCount} offline entry/entries Online (Firebase) par save ho gayi!`);
+                }
+                return { syncedCount, failed: false };
+            } catch (err) {
+                console.error("Offline sync error:", err);
+                saveOfflineQueue();
+                rebuildMergedRecords();
+                if (!silent) {
+                    alert(`⚠️ Offline data sync nahi ho paaya (Quota Exceeded ya Network issue).
+
+${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remaining offline data local me safe hai. Jab quota reset ho tab dobara Online par click karein.`);
+                }
+                return { syncedCount, failed: true, error: err };
+            } finally {
+                isSyncingOffline = false;
+                updateConnectionModeUI();
+            }
+        }
+
+        async function setConnectionMode(mode, { skipSync = false } = {}) {
+            if (mode === 'offline') {
+                connectionMode = 'offline';
+                detachFirestoreListeners();
+                try {
+                    await db.disableNetwork();
+                } catch (e) {
+                    console.warn("disableNetwork note:", e);
+                }
+                updateConnectionModeUI('Offline Mode (Local Save)');
+                rebuildMergedRecords();
+                return;
+            }
+
+            if (mode === 'online') {
+                connectionMode = 'online';
+                updateConnectionModeUI('Connecting Online...');
+                try {
+                    await db.enableNetwork();
+                } catch (e) {
+                    console.warn("enableNetwork note:", e);
+                }
+
+                if (!skipSync && getPendingOfflineCount() > 0) {
+                    const syncResult = await syncOfflineToOnline({ silent: false });
+                    if (syncResult.failed) {
+                        // Keep offline mode active if server rejected/timed out (e.g. quota exceeded)
+                        connectionMode = 'offline';
+                        detachFirestoreListeners();
+                        try { await db.disableNetwork(); } catch (e) {}
+                        updateConnectionModeUI('Offline Mode (Sync Pending - Quota/Net)', true);
+                        rebuildMergedRecords();
+                        return;
+                    }
+                }
+
+                attachSalesListener(currentLoadedSinceDate || getDaysAgoISO(30));
+                attachMasterListener();
+                updateConnectionModeUI();
+                rebuildMergedRecords();
+            }
+        }
+
+        function downloadOfflineData() {
+            const serializableOnline = onlineRecords.map(r => {
+                const copy = { ...r };
+                if (copy.timestamp && typeof copy.timestamp === 'object') {
+                    delete copy.timestamp;
+                }
+                return copy;
+            });
+
+            const pendingCount = getPendingOfflineCount();
+            if (pendingCount === 0 && serializableOnline.length === 0) {
+                alert("Download karne ke liye koi offline ya cached data maujood nahi hai.");
+                return;
+            }
+
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+            const timeStr = `${pad(now.getHours())}${pad(now.getMinutes())}`;
+
+            const backupPayload = {
+                app: 'Export-Planning',
+                version: 1,
+                exportedAt: now.toISOString(),
+                offlineNewRecords,
+                offlineEdits,
+                offlineDeletes,
+                cachedOnlineRecords: serializableOnline,
+                cachedMasterData: masterData
+            };
+
+            const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Export_Planning_Offline_Backup_${dateStr}_${timeStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            alert(`✅ Offline Data Backup Download ho gaya!\n\nPending Offline Entries: ${offlineNewRecords.length}\nPending Edits: ${Object.keys(offlineEdits).length}\nPending Deletes: ${offlineDeletes.length}\nCached Online Records: ${serializableOnline.length}`);
+        }
+
+        function triggerRestoreOfflineData() {
+            const input = document.getElementById('restoreOfflineFileInput');
+            if (!input) return;
+            input.value = '';
+            input.click();
+        }
+
+        function handleRestoreOfflineFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || typeof parsed !== 'object' || (parsed.app && parsed.app !== 'Export-Planning')) {
+                        alert("❌ Invalid backup file! Kripya Export-Planning Offline Backup (.json) file select karein.");
+                        return;
+                    }
+
+                    const newItems = Array.isArray(parsed.offlineNewRecords) ? parsed.offlineNewRecords : [];
+                    const editItems = (parsed.offlineEdits && typeof parsed.offlineEdits === 'object' && !Array.isArray(parsed.offlineEdits)) ? parsed.offlineEdits : {};
+                    const deleteItems = Array.isArray(parsed.offlineDeletes) ? parsed.offlineDeletes : [];
+                    const cachedOnline = Array.isArray(parsed.cachedOnlineRecords) ? parsed.cachedOnlineRecords : [];
+                    const cachedMasters = (parsed.cachedMasterData && typeof parsed.cachedMasterData === 'object') ? parsed.cachedMasterData : {};
+
+                    if (newItems.length === 0 && Object.keys(editItems).length === 0 && deleteItems.length === 0 && cachedOnline.length === 0) {
+                        alert("⚠️ Is backup file me restore karne ke liye koi data nahi mila.");
+                        return;
+                    }
+
+                    const confirmMsg = `Is backup file me ye data mila hai:\n` +
+                        `• Offline New Entries: ${newItems.length}\n` +
+                        `• Offline Edits: ${Object.keys(editItems).length}\n` +
+                        `• Offline Deletes: ${deleteItems.length}\n` +
+                        `• Cached Records: ${cachedOnline.length}\n\n` +
+                        `Kya aap ise restore karna chahte hain?`;
+
+                    if (!confirm(confirmMsg)) return;
+
+                    // Merge offlineNewRecords by tempId
+                    let addedNew = 0;
+                    newItems.forEach(item => {
+                        if (!item || !item.tempId || !item.data) return;
+                        const existingIdx = offlineNewRecords.findIndex(x => x.tempId === item.tempId);
+                        if (existingIdx !== -1) {
+                            offlineNewRecords[existingIdx] = item;
+                        } else {
+                            offlineNewRecords.push(item);
+                            addedNew++;
+                        }
+                    });
+
+                    // Merge offlineEdits
+                    let addedEdits = 0;
+                    Object.keys(editItems).forEach(docId => {
+                        if (!offlineEdits[docId]) addedEdits++;
+                        offlineEdits[docId] = editItems[docId];
+                    });
+
+                    // Merge offlineDeletes
+                    let addedDeletes = 0;
+                    deleteItems.forEach(docId => {
+                        if (docId && !offlineDeletes.includes(docId)) {
+                            offlineDeletes.push(docId);
+                            addedDeletes++;
+                        }
+                    });
+
+                    // Restore cached online records if local onlineRecords is currently empty
+                    if (cachedOnline.length > 0 && onlineRecords.length === 0) {
+                        onlineRecords = cachedOnline;
+                        saveCachedOnlineRecords();
+                    }
+
+                    // Merge missing master data
+                    let mastersMerged = false;
+                    Object.keys(cachedMasters).forEach(custKey => {
+                        if (!masterData[custKey]) {
+                            masterData[custKey] = cachedMasters[custKey];
+                            mastersMerged = true;
+                        }
+                    });
+                    if (mastersMerged) {
+                        saveCachedMasters();
+                        renderMasterTable();
+                    }
+
+                    saveOfflineQueue();
+                    rebuildMergedRecords();
+
+                    alert(`✅ Offline Data successfully restore ho gaya!\n\nRestored: ${newItems.length} New Entries, ${Object.keys(editItems).length} Edits, ${deleteItems.length} Deletes.\n\nSync karne ke liye upar '🟢 Online' par click karein (ya Offline mode me kaam jari rakhein).`);
+                } catch (err) {
+                    console.error("Restore offline data error:", err);
+                    alert("❌ Backup file read karne me error aaya: " + err.message);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function openPendingSyncModal() {
+            renderPendingSyncModal();
+            const modal = document.getElementById('pendingSyncModal');
+            if (modal) modal.style.display = 'flex';
+        }
+
+        function closePendingSyncModal() {
+            const modal = document.getElementById('pendingSyncModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function renderPendingSyncModal() {
+            const body = document.getElementById('pendingSyncModalBody');
+            if (!body) return;
+
+            const editIds = Object.keys(offlineEdits);
+            const total = getPendingOfflineCount();
+
+            if (total === 0) {
+                body.innerHTML = `<p style="text-align:center; color:#166534; font-weight:bold; padding:15px;">Koi pending offline item nahi hai.</p>`;
+                return;
+            }
+
+            let html = `
+                <div style="font-size:0.85rem; color:#334155; margin-bottom:8px; font-weight:bold;">
+                    New Entries: ${offlineNewRecords.length} &nbsp;|&nbsp;
+                    Edits: ${editIds.length} &nbsp;|&nbsp;
+                    Deletes: ${offlineDeletes.length}
+                </div>
+                <table class="pending-modal-table">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Sales Person</th>
+                            <th>Customer Name</th>
+                            <th>Stuffing Date</th>
+                            <th>Containers</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            offlineNewRecords.forEach(item => {
+                const d = item.data || {};
+                const qty = formatPlanningQuantity(d) || '-';
+                html += `
+                    <tr>
+                        <td><span style="background:#ea580c; color:#fff; padding:2px 6px; border-radius:3px; font-weight:bold; font-size:0.72rem;">NEW</span></td>
+                        <td>${d.salesPerson || '-'}</td>
+                        <td>${d.customerName || '-'}</td>
+                        <td>${formatDateCompact(d.stuffingDate) || '-'}</td>
+                        <td>${qty}</td>
+                        <td><button type="button" onclick="removePendingNew('${item.tempId}')" style="background:#dc2626; color:#fff; border:none; border-radius:4px; padding:3px 8px; font-weight:bold; cursor:pointer;">Remove</button></td>
+                    </tr>
+                `;
+            });
+
+            editIds.forEach(docId => {
+                const d = offlineEdits[docId] || {};
+                const qty = formatPlanningQuantity(d) || '-';
+                html += `
+                    <tr>
+                        <td><span style="background:#0284c7; color:#fff; padding:2px 6px; border-radius:3px; font-weight:bold; font-size:0.72rem;">EDIT</span></td>
+                        <td>${d.salesPerson || '-'}</td>
+                        <td>${d.customerName || '-'}</td>
+                        <td>${formatDateCompact(d.stuffingDate) || '-'}</td>
+                        <td>${qty}</td>
+                        <td><button type="button" onclick="discardPendingEdit('${docId}')" style="background:#64748b; color:#fff; border:none; border-radius:4px; padding:3px 8px; font-weight:bold; cursor:pointer;">Undo Edit</button></td>
+                    </tr>
+                `;
+            });
+
+            offlineDeletes.forEach(docId => {
+                const orig = onlineRecords.find(r => r.id === docId);
+                html += `
+                    <tr>
+                        <td><span style="background:#b91c1c; color:#fff; padding:2px 6px; border-radius:3px; font-weight:bold; font-size:0.72rem;">DELETE</span></td>
+                        <td>${orig ? (orig.salesPerson || '-') : '-'}</td>
+                        <td>${orig ? (orig.customerName || '-') : docId}</td>
+                        <td>${orig ? (formatDateCompact(orig.stuffingDate) || '-') : '-'}</td>
+                        <td>${orig ? (formatPlanningQuantity(orig) || '-') : '-'}</td>
+                        <td><button type="button" onclick="undoPendingDelete('${docId}')" style="background:#64748b; color:#fff; border:none; border-radius:4px; padding:3px 8px; font-weight:bold; cursor:pointer;">Undo Delete</button></td>
+                    </tr>
+                `;
+            });
+
+            html += `</tbody></table>`;
+            body.innerHTML = html;
+        }
+
+        function removePendingNew(tempId) {
+            if (!confirm("Kya aap is pending offline entry ko hatana chahte hain?")) return;
+            offlineNewRecords = offlineNewRecords.filter(x => x.tempId !== tempId);
+            saveOfflineQueue();
+            rebuildMergedRecords();
+            renderPendingSyncModal();
+            if (getPendingOfflineCount() === 0) closePendingSyncModal();
+        }
+
+        function discardPendingEdit(docId) {
+            if (!confirm("Kya aap is pending offline edit ko undo karna chahte hain?")) return;
+            delete offlineEdits[docId];
+            saveOfflineQueue();
+            rebuildMergedRecords();
+            renderPendingSyncModal();
+            if (getPendingOfflineCount() === 0) closePendingSyncModal();
+        }
+
+        function undoPendingDelete(docId) {
+            if (!confirm("Kya aap is pending delete ko undo karke record wapas lana chahte hain?")) return;
+            offlineDeletes = offlineDeletes.filter(id => id !== docId);
+            saveOfflineQueue();
+            rebuildMergedRecords();
+            renderPendingSyncModal();
+            if (getPendingOfflineCount() === 0) closePendingSyncModal();
+        }
+
+        async function syncNowFromModal() {
+            closePendingSyncModal();
+            await setConnectionMode('online');
+        }
 
         // ──────────────────────────────────────────────
         // UTILITY FUNCTIONS – Date Formatting
@@ -769,16 +1578,28 @@
 
             sortSalesPersonOptions();
 
-            // Safety Timeout: Force close overlay after 8 seconds
+            // Load 1-month cutoff & local cache immediately so data is visible right away
+            currentLoadedSinceDate = getDaysAgoISO(30);
+            loadLocalStorageState();
+            renderMasterTable();
+            rebuildMergedRecords();
+            updateConnectionModeUI('Connecting Online...');
+
+            // If cached or offline records already exist locally, open UI immediately without blocking
+            if (onlineRecords.length > 0 || getPendingOfflineCount() > 0) {
+                document.getElementById('loadingOverlay').style.display = 'none';
+            }
+
+            // Safety Timeout: Force close overlay after 5 seconds
             setTimeout(() => {
                 const overlay = document.getElementById('loadingOverlay');
                 if (overlay && overlay.style.display !== 'none') {
                     overlay.style.display = 'none';
                     console.warn("Loading timed out. Removing overlay.");
                 }
-            }, 8000);
+            }, 5000);
 
-            // Manual Close Button (Appears after 3 seconds)
+            // Manual Close Button (Appears after 2.5 seconds)
             setTimeout(() => {
                 const overlay = document.getElementById('loadingOverlay');
                 if(overlay && overlay.style.display !== 'none') {
@@ -795,45 +1616,32 @@
                     btn.onclick = () => overlay.style.display = 'none';
                     overlay.appendChild(btn);
                 }
-            }, 3000);
+            }, 2500);
 
             try {
-                // Authentication with Fallback
-                try {
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        await auth.signInWithCustomToken(__initial_auth_token);
-                    } else {
-                        throw new Error("No custom token");
-                    }
-                } catch (authErr) {
-                    console.warn("Custom token failed, trying anonymous auth...", authErr);
-                    await auth.signInAnonymously();
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await withTimeout(auth.signInWithCustomToken(__initial_auth_token), 8000, 'Auth timeout');
+                } else {
+                    await withTimeout(auth.signInAnonymously(), 8000, 'Auth timeout');
                 }
 
-                // Listen to collections with Error Handling
-                SALES_COLLECTION.onSnapshot((snapshot) => {
-                    allRecords = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                    updateTableDisplay();
-                    document.getElementById('loadingOverlay').style.display = 'none';
-                }, (error) => {
-                    console.error("Sales Data Error:", error);
-                    document.getElementById('loadingOverlay').style.display = 'none';
-                    alert("Error loading Sales Data. You may be offline.");
-                });
-                
-                MASTER_COLLECTION.onSnapshot((snapshot) => {
-                    masterData = {};
-                    snapshot.docs.forEach(doc => {
-                        masterData[doc.id] = doc.data();
-                    });
-                    renderMasterTable();
-                }, (error) => {
-                    console.error("Master Data Error:", error);
-                });
+                // Auto-selected Online mode: sync any pending offline items if possible, then attach 1-month listeners
+                if (getPendingOfflineCount() > 0) {
+                    const syncResult = await syncOfflineToOnline({ silent: true });
+                    if (syncResult.failed) {
+                        await setConnectionMode('offline', { skipSync: true });
+                        updateConnectionModeUI('⚠️ Quota Full - Offline Mode Active', true);
+                        document.getElementById('loadingOverlay').style.display = 'none';
+                        return;
+                    }
+                }
+
+                attachSalesListener(currentLoadedSinceDate);
+                attachMasterListener();
             } catch (err) {
                 console.error("Auth/Init Error:", err);
                 document.getElementById('loadingOverlay').style.display = 'none';
-                alert("Failed to connect to database: " + err.message);
+                updateConnectionModeUI('⚠️ Offline Cache Mode (DB Unreachable)', true);
             }
         });
 
@@ -975,38 +1783,53 @@
             }
         }
 
-        // UPDATED: Now saves Sales Person too
+        // UPDATED: Optimized to avoid unnecessary Firebase reads/writes + works in Offline mode
         async function updateMasterData(customer, location, salesPerson) {
             if (!customer) return;
             const custKey = customer.toUpperCase().trim();
             const locKey = location ? location.toUpperCase().trim() : "";
-            
+            const spVal = salesPerson || "";
+
+            const existing = masterData[custKey];
+            const existingLocs = existing && Array.isArray(existing.locations) ? existing.locations : [];
+            const hasLoc = !locKey || existingLocs.includes(locKey);
+            const hasSp = !spVal || (existing && existing.salesPerson === spVal);
+
+            // Always update local memory + localStorage cache
+            const updatedLocs = locKey && !existingLocs.includes(locKey) ? [...existingLocs, locKey] : existingLocs;
+            masterData[custKey] = {
+                customerName: custKey,
+                locations: updatedLocs,
+                salesPerson: spVal || (existing ? existing.salesPerson || "" : "")
+            };
+            saveCachedMasters();
+            renderMasterTable();
+
+            // Skip Firestore write if in Offline mode OR if nothing changed
+            if (connectionMode !== 'online') return;
+            if (existing && hasLoc && hasSp) return;
+
             const docRef = MASTER_COLLECTION.doc(custKey);
-            const docSnap = await docRef.get();
-
-            let updatePayload = {};
-            let isNew = false;
-
-            if (!docSnap.exists) {
-                isNew = true;
-                updatePayload = {
-                    customerName: custKey,
-                    locations: locKey ? [locKey] : [],
-                    salesPerson: salesPerson || ""
-                };
-            } else {
-                if (locKey) {
-                    updatePayload.locations = firebase.firestore.FieldValue.arrayUnion(locKey);
-                }
-                // Always update sales person if provided (latest entry overwrites)
-                if (salesPerson) {
-                    updatePayload.salesPerson = salesPerson;
+            if (!existing) {
+                const docSnap = await docRef.get();
+                if (!docSnap.exists) {
+                    await docRef.set({
+                        customerName: custKey,
+                        locations: locKey ? [locKey] : [],
+                        salesPerson: spVal
+                    });
+                    return;
                 }
             }
 
-            if (isNew) {
-                await docRef.set(updatePayload);
-            } else if (Object.keys(updatePayload).length > 0) {
+            let updatePayload = {};
+            if (locKey && !hasLoc) {
+                updatePayload.locations = firebase.firestore.FieldValue.arrayUnion(locKey);
+            }
+            if (spVal && !hasSp) {
+                updatePayload.salesPerson = spVal;
+            }
+            if (Object.keys(updatePayload).length > 0) {
                 await docRef.update(updatePayload);
             }
         }
@@ -1111,6 +1934,11 @@
             if (!selectedDate) {
                 renderTable([]);
                 return;
+            }
+
+            // If user selects a date older than loaded 1-month window while Online, expand query on demand
+            if (connectionMode === 'online' && currentLoadedSinceDate && selectedDate < currentLoadedSinceDate) {
+                attachSalesListener(selectedDate);
             }
 
             // NEW LOGIC: 
@@ -1435,6 +2263,13 @@
                         const actionCell = row.insertCell();
                         actionCell.classList.add('action-cell');
 
+                        if (record.isOfflinePending || record.isOfflineEdited) {
+                            const offlineTag = document.createElement('span');
+                            offlineTag.textContent = 'Offline';
+                            offlineTag.className = 'offline-row-tag';
+                            actionCell.appendChild(offlineTag);
+                        }
+
                         const editLink = document.createElement('span');
                         editLink.textContent = 'Edit';
                         editLink.classList.add('action-link', 'edit-link');
@@ -1485,6 +2320,30 @@
 
 // --- CRUD Operations ---
 
+        function saveRecordLocally(editId, plainData) {
+            if (editId && editId.startsWith('offline_')) {
+                const idx = offlineNewRecords.findIndex(item => item.tempId === editId);
+                if (idx !== -1) {
+                    offlineNewRecords[idx].data = { ...plainData, offlineSavedAt: new Date().toISOString() };
+                } else {
+                    offlineNewRecords.push({
+                        tempId: editId,
+                        data: { ...plainData, offlineSavedAt: new Date().toISOString() }
+                    });
+                }
+            } else if (editId) {
+                offlineEdits[editId] = { ...plainData, offlineSavedAt: new Date().toISOString() };
+            } else {
+                const tempId = `offline_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+                offlineNewRecords.push({
+                    tempId,
+                    data: { ...plainData, offlineSavedAt: new Date().toISOString() }
+                });
+            }
+            saveOfflineQueue();
+            rebuildMergedRecords();
+        }
+
         document.getElementById('salesEntryForm').addEventListener('submit', async function (event) {
             event.preventDefault();
             const form = event.target;
@@ -1505,7 +2364,7 @@
             const locName = form.location.value.trim().toUpperCase();
             const spName = form.salesPerson.value;
 
-            const formData = {
+            const plainFormData = {
                 salesPerson: spName,
                 customerName: custName,
                 location: locName,
@@ -1515,8 +2374,7 @@
                 stuffingDate: form.stuffingDate.value,
                 priority: form.priority.value,
                 remarks: form.remarks.value.trim(),
-                entryDate: entryDateToSave,
-                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                entryDate: entryDateToSave
             };
             
             let formIsValid = true;
@@ -1528,11 +2386,11 @@
                 }
             });
             
-            const c20 = parseInt(formData.container20) || 0;
-            const c40 = parseInt(formData.container40) || 0;
-            const cDbl20 = parseInt(formData.containerDbl20) || 0;
+            const c20 = parseInt(plainFormData.container20) || 0;
+            const c40 = parseInt(plainFormData.container40) || 0;
+            const cDbl20 = parseInt(plainFormData.containerDbl20) || 0;
             if (c20 + c40 + cDbl20 <= 0) {
-                alert("कृपया कम से कम एक कंटेनर संख्या (20\", 40\", या Double 20\") भरें।");
+                alert('कृपया कम से कम एक कंटेनर संख्या (20", 40", या Double 20") भरें।');
                 formIsValid = false;
             }
             
@@ -1541,21 +2399,64 @@
                 return;
             }
 
-            // Save to Firestore
+            // OFFLINE MODE: Save locally in localStorage
+            if (connectionMode === 'offline') {
+                saveRecordLocally(editId, plainFormData);
+                await updateMasterData(custName, locName, spName);
+                resetForm();
+                return;
+            }
+
+            // ONLINE MODE: Save to Firestore (with timeout & quota fallback)
+            const firestoreData = {
+                ...plainFormData,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            };
+
+            const saveBtn = document.getElementById('saveEntryBtn');
+            const prevBtnText = saveBtn ? saveBtn.textContent : '';
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = 'Saving...';
+            }
+
             try {
-                if (editId) {
-                    await SALES_COLLECTION.doc(editId).update(formData);
+                if (editId && editId.startsWith('offline_')) {
+                    await withTimeout(SALES_COLLECTION.add(firestoreData), 8000, 'Firebase write timeout / Quota exceeded');
+                    offlineNewRecords = offlineNewRecords.filter(item => item.tempId !== editId);
+                    saveOfflineQueue();
+                    rebuildMergedRecords();
+                } else if (editId) {
+                    await withTimeout(SALES_COLLECTION.doc(editId).update(firestoreData), 8000, 'Firebase update timeout / Quota exceeded');
                 } else {
-                    await SALES_COLLECTION.add(formData);
+                    await withTimeout(SALES_COLLECTION.add(firestoreData), 8000, 'Firebase write timeout / Quota exceeded');
                 }
                 
-                // AUTO-LEARN MASTER DATA (Includes Sales Person)
+                // AUTO-LEARN MASTER DATA (Skipped automatically if already identical)
                 await updateMasterData(custName, locName, spName);
 
                 resetForm();
             } catch (e) {
                 console.error("Save error:", e);
-                alert("Error saving data: " + e.message);
+                if (isQuotaOrNetworkError(e)) {
+                    const switchOffline = confirm("⚠️ Firebase Quota Exceeded (ya internet slow/band hai)!\n\nKya aap is entry ko OFFLINE (Local) me save karna chahte hain? Baad me upar 'Online' button par click karke sync kar sakte hain.");
+                    if (switchOffline) {
+                        await setConnectionMode('offline', { skipSync: true });
+                        saveRecordLocally(editId, plainFormData);
+                        await updateMasterData(custName, locName, spName);
+                        resetForm();
+                        alert("✅ Entry Offline (Local) me save ho gayi hai!");
+                    }
+                } else {
+                    alert("Error saving data: " + e.message);
+                }
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    if (saveBtn.textContent === 'Saving...') {
+                        saveBtn.textContent = prevBtnText || 'Save Entry & Update Report';
+                    }
+                }
             }
         });
 
@@ -1586,16 +2487,57 @@
 
         async function deleteRecord(docId) {
             if (!confirm(`Are you sure you want to delete this entry?`)) return;
+
+            if (docId.startsWith('offline_')) {
+                offlineNewRecords = offlineNewRecords.filter(item => item.tempId !== docId);
+                saveOfflineQueue();
+                rebuildMergedRecords();
+                resetForm();
+                return;
+            }
+
+            if (connectionMode === 'offline') {
+                if (offlineEdits[docId]) delete offlineEdits[docId];
+                if (!offlineDeletes.includes(docId)) offlineDeletes.push(docId);
+                saveOfflineQueue();
+                rebuildMergedRecords();
+                resetForm();
+                return;
+            }
+
             try {
-                await SALES_COLLECTION.doc(docId).delete();
+                await withTimeout(SALES_COLLECTION.doc(docId).delete(), 8000, 'Firebase delete timeout / Quota exceeded');
                 resetForm();
             } catch (e) {
                 console.error(e);
-                alert("Delete failed.");
+                if (isQuotaOrNetworkError(e)) {
+                    const queueDel = confirm("⚠️ Firebase Quota Exceeded! Kya aap is delete ko Offline queue me save karna chahte hain?");
+                    if (queueDel) {
+                        await setConnectionMode('offline', { skipSync: true });
+                        if (offlineEdits[docId]) delete offlineEdits[docId];
+                        if (!offlineDeletes.includes(docId)) offlineDeletes.push(docId);
+                        saveOfflineQueue();
+                        rebuildMergedRecords();
+                        resetForm();
+                    }
+                } else {
+                    alert("Delete failed.");
+                }
             }
         }
 
         async function clearAllData() {
+            if (connectionMode === 'offline') {
+                if (!confirm("Offline mode me sirf pending local offline entries clear hongi. Continue?")) return;
+                offlineNewRecords = [];
+                offlineEdits = {};
+                offlineDeletes = [];
+                saveOfflineQueue();
+                rebuildMergedRecords();
+                resetForm();
+                alert("Local offline queue cleared.");
+                return;
+            }
             if (!confirm("Are you sure you want to delete ALL entries? This cannot be undone.")) return;
             try {
                 const snapshot = await SALES_COLLECTION.get();
