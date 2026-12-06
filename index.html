@@ -12,6 +12,8 @@
     
     <!-- EXCEL PARSER (SheetJS) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- EXCELJS (For Styled .xlsx Export without Excel format warning) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
     <!-- HTML TO CANVAS -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <!-- JSPDF (For PDF Export) -->
@@ -94,9 +96,51 @@
         #clearAllBtn:hover { background-color: #c82333; }
         #manageMastersBtn { background-color: #6610f2; }
         #manageMastersBtn:hover { background-color: #520dc2; }
-        /* Email Button */
-        #emailBtn { background-color: #0078d4; }
-        #emailBtn:hover { background-color: #005a9e; }
+        /* Planning Button */
+        #planningBtn { background-color: #0078d4; }
+        #planningBtn:hover { background-color: #005a9e; }
+        #bookingNo, #shippingLine { text-transform: uppercase; }
+        .input-item-container-qty { flex: 1 1 95px; min-width: 85px; }
+        .input-item-booking { flex: 1 1 160px; min-width: 130px; }
+        .not-confirm-date-link {
+            color: #dc2626 !important;
+            font-weight: bold !important;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        .not-confirm-date-text {
+            color: #dc2626 !important;
+            font-weight: bold !important;
+        }
+        #confirmStuffingDateModal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 10002;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+        #planningChoiceModal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 10001;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+        .planning-modal-box {
+            background: #ffffff;
+            border-radius: 10px;
+            max-width: 400px;
+            width: 100%;
+            padding: 20px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+            text-align: center;
+        }
         /* PDF Button */
         #downloadPdfBtn { background-color: #e74c3c; }
         #downloadPdfBtn:hover { background-color: #c0392b; }
@@ -317,16 +361,16 @@
         /* Column Widths */
         #reportTable th:nth-child(1), #reportTable td:nth-child(1) { width: 54px; min-width: 54px; max-width: 54px; text-align: center; white-space: nowrap; } /* Sr No */
         #reportTable th:nth-child(2), #reportTable td:nth-child(2) { width: 86px; min-width: 86px; max-width: 86px; } /* Sales Person */
-        #reportTable th:nth-child(3), #reportTable td:nth-child(3) { width: 236px; min-width: 236px; max-width: 236px; overflow: hidden; text-overflow: ellipsis; } /* Customer Name */
-        #reportTable th:nth-child(4), #reportTable td:nth-child(4) { width: 133px; min-width: 133px; max-width: 133px; overflow: hidden; text-overflow: ellipsis; } /* Location */
+        #reportTable th:nth-child(3), #reportTable td:nth-child(3) { width: 214px; min-width: 214px; max-width: 214px; overflow: hidden; text-overflow: ellipsis; } /* Customer Name */
+        #reportTable th:nth-child(4), #reportTable td:nth-child(4) { width: 172px; min-width: 172px; max-width: 172px; overflow: hidden; text-overflow: ellipsis; } /* Location/Booking/Line */
         #reportTable th:nth-child(5), #reportTable td:nth-child(5) { width: 26px !important; min-width: 26px !important; max-width: 26px !important; text-align: center; padding-left: 1px !important; padding-right: 1px !important; } /* 20 */
         #reportTable th:nth-child(6), #reportTable td:nth-child(6) { width: 26px !important; min-width: 26px !important; max-width: 26px !important; text-align: center; padding-left: 1px !important; padding-right: 1px !important; } /* 40 */
         #reportTable th:nth-child(7), #reportTable td:nth-child(7) { width: 66px; min-width: 66px; text-align: center; } /* Dbl */
         #reportTable th:nth-child(8), #reportTable td:nth-child(8) { width: 92px; min-width: 92px; text-align: center; } /* Date */
         #reportTable th:nth-child(9), #reportTable td:nth-child(9) { width: 74px; min-width: 74px; text-align: center; } /* Priority */
-        #reportTable th:nth-child(10), #reportTable td:nth-child(10) { width: 114px; min-width: 114px; } /* Remarks */
+        #reportTable th:nth-child(10), #reportTable td:nth-child(10) { width: 102px; min-width: 102px; } /* Remarks */
         #reportTable td:nth-child(10) { text-align: left !important; color: #0056b3; font-size: 0.82em; font-weight: 700; line-height: 1.2; }
-        #reportTable th:nth-child(11), #reportTable td:nth-child(11) { width: 124px; min-width: 124px; max-width: 124px; text-align: center; padding-left: 3px; padding-right: 3px; } /* Actions */
+        #reportTable th:nth-child(11), #reportTable td:nth-child(11) { width: 119px; min-width: 119px; max-width: 119px; text-align: center; padding-left: 3px; padding-right: 3px; } /* Actions */
         
         #reportTable tbody tr:nth-child(even) { background-color: #f8f8f8; }
         #reportTable .high-priority { background-color: #ff9ecf !important; }
@@ -576,17 +620,41 @@
                         </div>
                     </div>
                     <div class="input-group">
-                        <div class="input-item">
+                        <div class="input-item input-item-container-qty">
                             <label for="container20">20" Containers:</label>
                             <input type="number" id="container20" name="container20" min="0" placeholder="e.g., 2">
                         </div>
-                        <div class="input-item">
+                        <div class="input-item input-item-container-qty">
                             <label for="container40">40" Containers:</label>
                             <input type="number" id="container40" name="container40" min="0" placeholder="e.g., 1">
                         </div>
-                        <div class="input-item">
+                        <div class="input-item input-item-container-qty">
                             <label for="containerDbl20">Double 20" Containers:</label>
                             <input type="number" id="containerDbl20" name="containerDbl20" min="0" placeholder="e.g., 0">
+                        </div>
+                        <div class="input-item input-item-booking">
+                            <label for="bookingNo">Booking No (Optional):</label>
+                            <input type="text" id="bookingNo" name="bookingNo" autocomplete="off" placeholder="e.g., 94506466">
+                        </div>
+                        <div class="input-item input-item-booking">
+                            <label for="shippingLine">Shipping Line (Optional):</label>
+                            <input type="text" id="shippingLine" name="shippingLine" list="shippingLineSuggestions" autocomplete="off" placeholder="e.g., HAPAG, MSC LINE">
+                            <datalist id="shippingLineSuggestions">
+                                <option value="HAPAG">
+                                <option value="MSC LINE">
+                                <option value="CMA">
+                                <option value="MAERSK">
+                                <option value="ONE">
+                                <option value="COSCO">
+                                <option value="HMM">
+                                <option value="ZIM">
+                                <option value="EVERGREEN">
+                                <option value="OOCL">
+                                <option value="YANG MING">
+                                <option value="WAN HAI">
+                                <option value="PIL">
+                                <option value="KMTC">
+                            </datalist>
                         </div>
                     </div>
                     <div class="input-group">
@@ -613,7 +681,7 @@
                         </button>
                         <button type="button" id="downloadPdfBtn" onclick="downloadReportAsPDF()">Download Report (PDF)</button>
                         <button type="button" id="shareReportBtn" onclick="shareReportOnWhatsApp()">Share Report (Photo)</button>
-                        <button type="button" id="emailBtn" onclick="emailReport()">Email Report (Outlook)</button>
+                        <button type="button" id="planningBtn" onclick="openPlanningChoiceModal()">Planning</button>
                         <button type="button" id="clearAllBtn" onclick="clearAllData()">Delete All Data</button>
                         <button type="button" id="manageMastersBtn" onclick="toggleMasterView()">Manage Masters</button>
                     </div>
@@ -647,6 +715,11 @@
                         <span class="date-filter-legend-item"><span class="date-filter-dot" style="color:#58b22f;">●</span>Green : Tommrow's Stuffing</span>
                         <span class="date-filter-legend-item"><span class="date-filter-dot" style="color:#ff1f1f;">●</span>Red : Advance Planning</span>
                     </div>
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <label for="customerFilterInput" style="font-size:0.95rem;">🔍 Customer Filter:</label>
+                        <input type="text" id="customerFilterInput" placeholder="Type Customer Name..." oninput="updateTableDisplay()" style="width:190px; padding:7px 10px; border:2px solid #0056b3; font-size:0.9rem; text-transform:uppercase;">
+                        <button type="button" id="clearCustomerFilterBtn" onclick="clearCustomerFilter()" style="display:none; background:#dc3545; color:#fff; border:none; border-radius:4px; padding:7px 10px; font-size:0.8rem; font-weight:bold; cursor:pointer;" title="Clear Customer Filter">✕</button>
+                    </div>
                     <label for="viewDate">📅 See Old Dated Plannings ->:</label>
                     <input type="date" id="viewDate" onchange="updateTableDisplay()">
                 </div>
@@ -656,22 +729,22 @@
                         <colgroup>
                             <col style="width: 54px;">
                             <col style="width: 86px;">
-                            <col style="width: 236px;">
-                            <col style="width: 133px;">
+                            <col style="width: 214px;">
+                            <col style="width: 172px;">
                             <col style="width: 26px;">
                             <col style="width: 26px;">
                             <col style="width: 66px;">
                             <col style="width: 92px;">
                             <col style="width: 74px;">
-                            <col style="width: 114px;">
-                            <col style="width: 124px;">
+                            <col style="width: 102px;">
+                            <col style="width: 119px;">
                         </colgroup>
                         <thead>
                             <tr>
                                 <th>Sr No.</th>
                                 <th>Sales Person</th>
                                 <th>Customer Name</th>
-                                <th>Location</th>
+                                <th>Location/Booking/Line</th>
                                 <th>20"</th>
                                 <th>40"</th>
                                 <th>Double 20"</th>
@@ -704,6 +777,41 @@
         </div>
     </div>
 
+    <!-- PLANNING EXCEL / IMAGE CHOICE MODAL -->
+    <div id="planningChoiceModal" onclick="if (event.target === this) closePlanningChoiceModal();">
+        <div class="planning-modal-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h3 style="margin:0; color:#0056b3; font-size:1.05rem;">Planning Export (Trident, Soccer, Jawandsons)</h3>
+                <button type="button" onclick="closePlanningChoiceModal()" style="background:#dc3545; color:#fff; border:none; border-radius:4px; padding:3px 9px; font-weight:bold; cursor:pointer;">✕</button>
+            </div>
+            <p style="font-size:1rem; font-weight:bold; color:#1e293b; margin:14px 0 18px 0;">Do you want Excel or Image?</p>
+            <div style="display:flex; justify-content:center; gap:12px;">
+                <button type="button" onclick="confirmPlanningChoice('excel')" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:10px 22px; font-size:0.95rem; font-weight:bold; cursor:pointer;">Yes (Excel)</button>
+                <button type="button" onclick="confirmPlanningChoice('image')" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:10px 22px; font-size:0.95rem; font-weight:bold; cursor:pointer;">No (Image)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONFIRM STUFFING DATE MODAL (TRIDENT + NISHU) -->
+    <div id="confirmStuffingDateModal" onclick="if (event.target === this) closeConfirmStuffingDateModal();">
+        <div class="planning-modal-box" style="max-width: 420px; text-align: left;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:8px; margin-bottom:12px;">
+                <h3 style="margin:0; color:#dc2626; font-size:1.05rem;">Confirm Stuffing Date</h3>
+                <button type="button" onclick="closeConfirmStuffingDateModal()" style="background:#dc3545; color:#fff; border:none; border-radius:4px; padding:3px 9px; font-weight:bold; cursor:pointer;">✕</button>
+            </div>
+            <p style="font-size:0.95rem; font-weight:bold; color:#1e293b; margin:0 0 8px 0;">Please select Confirm Stuffing Date</p>
+            <div id="confirmStuffingDateMeta" style="font-size:0.82rem; color:#475569; background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:8px; margin-bottom:12px;"></div>
+            <input type="hidden" id="confirmTargetDocId" value="">
+            <input type="hidden" id="confirmTargetBookingKey" value="">
+            <label for="confirmStuffingDateInput" style="display:block; margin-bottom:5px; font-weight:bold; color:#1e293b;">Select Date:</label>
+            <input type="date" id="confirmStuffingDateInput" style="width:100%; padding:8px; border:2px solid #007bff; border-radius:5px; font-size:0.95rem; font-weight:bold; box-sizing:border-box;">
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                <button type="button" onclick="saveConfirmedStuffingDate()" style="background:#16a34a; color:#fff; border:none; border-radius:5px; padding:8px 18px; font-size:0.9rem; font-weight:bold; cursor:pointer;">Save</button>
+                <button type="button" onclick="closeConfirmStuffingDateModal()" style="background:#64748b; color:#fff; border:none; border-radius:5px; padding:8px 16px; font-size:0.9rem; font-weight:bold; cursor:pointer;">Cancel</button>
+            </div>
+        </div>
+    </div>
+
     <!-- HIDDEN REPORT WRAPPER FOR PHOTO -->
     <div id="hiddenReportTableWrapper">
         <div class="photo-header">
@@ -729,8 +837,8 @@
             <colgroup>
                 <col style="width: 54px;">
                 <col style="width: 90px;">
-                <col style="width: 260px;">
-                <col style="width: 145px;">
+                <col style="width: 230px;">
+                <col style="width: 175px;">
                 <col style="width: 34px;">
                 <col style="width: 34px;">
                 <col style="width: 70px;">
@@ -743,7 +851,7 @@
                     <th>Sr No.</th>
                     <th>Sales Person</th>
                     <th>Customer Name</th>
-                    <th>Location</th>
+                    <th>Location/Booking/Line</th>
                     <th>20"</th>
                     <th>40"</th>
                     <th>Double 20"</th>
@@ -1498,6 +1606,279 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             return document.getElementById('viewDate')?.value || '';
         }
 
+        function formatLocationBookingLine(record) {
+            const bkg = (record.bookingNo || '').trim();
+            const line = (record.shippingLine || '').trim();
+            const loc = (record.location || '').trim();
+            if (bkg && line) return `${bkg} (${line})`;
+            if (bkg) return bkg;
+            if (line) return loc ? `${loc} (${line})` : line;
+            return loc || '-';
+        }
+
+        function shouldSplitBookingsForCustomer(customerName) {
+            const name = (customerName || '').toUpperCase();
+            return name.includes('TRIDENT') || name.includes('SOCCER') || name.includes('JAWANDSON');
+        }
+
+        function extractContainerSpecsForDisplay(text) {
+            if (!text) return { items: [], cleanText: '' };
+            let working = String(text).trim();
+            const items = [];
+
+            const dblRegex1 = /(?:^|[\s,+/&(\-])(?:(\d+)\s*)?[xX*]?\s*(?:DOUBLE|DBL)\s*20(?:['"’]|FT)?(?=[\s,+&/)'\-]|$)/gi;
+            const dblRegex2 = /(?:^|[\s,+/&(\-])(?:DOUBLE|DBL)\s*20(?:['"’]|FT)?\s*[xX*]?\s*(\d+)?(?=[\s,+&/)'\-]|$)/gi;
+
+            [...working.matchAll(dblRegex1)].forEach(m => {
+                items.push({ qty: parseInt(m[1], 10) || 1, size: 'DBL20' });
+            });
+            working = working.replace(dblRegex1, ' ');
+
+            [...working.matchAll(dblRegex2)].forEach(m => {
+                items.push({ qty: parseInt(m[1], 10) || 1, size: 'DBL20' });
+            });
+            working = working.replace(dblRegex2, ' ');
+
+            const regex = /(?:^|[\s,+/&(\-])(?:(\d+)\s*)?[xX*]?\s*(20|40|45)(?:['"’]|FT|HC|HQ|'HC|'HQ)?(?=[\s,+&/)'\-]|$)/gi;
+            [...working.matchAll(regex)].forEach(m => {
+                const qty = parseInt(m[1], 10) || 1;
+                const size = parseInt(m[2], 10);
+                items.push({ qty, size });
+            });
+
+            const cleanText = working
+                .replace(regex, ' ')
+                .replace(/^[+&/,\s\-]+|[+&/,\s\-]+$/g, '')
+                .trim();
+
+            return { items, cleanText };
+        }
+
+        function isTridentNishuRow(customerName, remarks) {
+            const cust = (customerName || '').toUpperCase();
+            const rem = (remarks || '').toUpperCase();
+            return cust.includes('TRIDENT') && rem.includes('NISHU');
+        }
+
+        function getConfirmedDateForBooking(record, bookingKey) {
+            const map = (record && record.confirmedStuffingDates && typeof record.confirmedStuffingDates === 'object')
+                ? record.confirmedStuffingDates
+                : {};
+            return map[bookingKey] || map['__ALL__'] || '';
+        }
+
+        function applyTridentNishuConfirmState(rowObj, record, bookingKey, effectiveRemarks) {
+            if (!isTridentNishuRow(rowObj.customerName, effectiveRemarks)) {
+                return {
+                    ...rowObj,
+                    _bookingConfirmKey: bookingKey,
+                    _isNotConfirm: false,
+                    _isNishuConfirmed: false
+                };
+            }
+            const confirmedDate = getConfirmedDateForBooking(record, bookingKey);
+            if (confirmedDate) {
+                return {
+                    ...rowObj,
+                    stuffingDate: confirmedDate,
+                    _bookingConfirmKey: bookingKey,
+                    _isNotConfirm: false,
+                    _isNishuConfirmed: true
+                };
+            }
+            return {
+                ...rowObj,
+                _bookingConfirmKey: bookingKey,
+                _isNotConfirm: true,
+                _isNishuConfirmed: false
+            };
+        }
+
+        function expandRecordForDisplay(record) {
+            if (!record) return [];
+            if (record._isExpandedDisplayRow) return [record];
+
+            const baseKey = (record.bookingNo || '').trim()
+                ? (record.bookingNo || '').trim().replace(/[^A-Za-z0-9_-]/g, '_').toUpperCase()
+                : '__ALL__';
+
+            if (!shouldSplitBookingsForCustomer(record.customerName)) {
+                return [applyTridentNishuConfirmState({
+                    ...record,
+                    location: formatLocationBookingLine(record),
+                    _isExpandedDisplayRow: true,
+                    _splitOrder: 0
+                }, record, baseKey, record.remarks || record.remark || '')];
+            }
+
+            const rem = (record.remarks || record.remark || '').trim();
+            if (!rem) {
+                return [applyTridentNishuConfirmState({
+                    ...record,
+                    location: formatLocationBookingLine(record),
+                    _isExpandedDisplayRow: true,
+                    _splitOrder: 0
+                }, record, baseKey, '')];
+            }
+
+            const lineRegex = /(?:CMA\s*CGM|CMA|MSC\s*LINE|MSC|MAERSK|MSK|SAFMARINE|ONE\s*OCEAN|ONE|COSCO(?:\s*SHIPPING)?|HAPAG(?:\s*LLOYD)?|HMM|HYUNDAI|ZIM|EVERGREEN|YANG\s*MING|YML|OOCL|RCL|KMTC|WAN\s*HAI|WHL|PIL|SAMUDERA|SINOKOR|SITC|TS\s*LINES|TSL|HEUNG-?A|INTERASIA|SEALEAD|EMIRATES(?:\s*SHIPPING)?|CULINES|CU\s*LINES|UNIFEEDER|FEEDTECH|VOLTA|GFS|BLPL|SARJAK|GOLD\s*STAR|GSL)/i;
+
+            const allParenBlocks = rem.match(/\(([^)]+)\)/g) || [];
+            const bookingBlocks = [];
+            const generalRemarks = [];
+            let defaultLine = '';
+
+            const overallLineMatch = rem.match(lineRegex);
+            if (overallLineMatch) {
+                defaultLine = overallLineMatch[0].toUpperCase();
+            }
+
+            allParenBlocks.forEach(block => {
+                const clean = block.replace(/[()]/g, '').trim();
+                const cntCheck = extractContainerSpecsForDisplay(clean);
+                const hasDigits = /\d/.test(clean);
+                const blockLineMatch = clean.match(lineRegex);
+
+                if (cntCheck.items.length > 0 || hasDigits) {
+                    bookingBlocks.push(block);
+                } else if (blockLineMatch) {
+                    if (!defaultLine) defaultLine = blockLineMatch[0].toUpperCase();
+                    const rest = clean.replace(lineRegex, ' ').replace(/^[+&/,\s\-]+|[+&/,\s\-]+$/g, '').trim();
+                    if (rest) generalRemarks.push(rest);
+                } else if (clean) {
+                    generalRemarks.push(clean);
+                }
+            });
+
+            if (bookingBlocks.length === 0) {
+                return [applyTridentNishuConfirmState({
+                    ...record,
+                    location: formatLocationBookingLine(record),
+                    _isExpandedDisplayRow: true,
+                    _splitOrder: 0
+                }, record, baseKey, rem)];
+            }
+
+            // Collect general free text outside parentheses
+            let freeText = rem;
+            allParenBlocks.forEach(b => { freeText = freeText.replace(b, ' '); });
+            freeText = freeText.replace(/[*_#()]/g, ' ').trim();
+            if (freeText) {
+                freeText.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean).forEach(part => {
+                    const cntRes = extractContainerSpecsForDisplay(part);
+                    const cleanP = part.replace(lineRegex, '').replace(/^[+&/,\s\-()]+|[+&/,\s\-()]+$/g, '').trim();
+                    if (cntRes.items.length === 0 && cleanP && /[A-Za-z0-9]/.test(cleanP) && !generalRemarks.includes(cleanP) && !/^\d+$/.test(cleanP)) {
+                        generalRemarks.push(cleanP);
+                    }
+                });
+            }
+
+            const splitRows = bookingBlocks.map((block, bIdx) => {
+                const clean = block.replace(/[()]/g, '').trim();
+                const parts = clean.split(',').map(p => p.trim()).filter(Boolean);
+
+                let booking = '';
+                let line = '';
+                let b20 = 0;
+                let b40 = 0;
+                let bDbl = 0;
+                const blockRemarks = [];
+                let seenQty = false;
+
+                parts.forEach((rawP, idx) => {
+                    let p = rawP;
+                    const cntRes = extractContainerSpecsForDisplay(p);
+                    if (cntRes.items.length > 0) {
+                        seenQty = true;
+                        cntRes.items.forEach(it => {
+                            if (it.size === 'DBL20') bDbl += it.qty;
+                            else if (it.size === 20) b20 += it.qty;
+                            else if (it.size === 40 || it.size === 45) b40 += it.qty;
+                        });
+                        p = cntRes.cleanText;
+                    }
+                    if (!p) return;
+
+                    const lm = p.match(lineRegex);
+                    if (lm) {
+                        line = lm[0].toUpperCase();
+                        p = p.replace(lm[0], ' ').replace(/^[+&/,\s\-]+|[+&/,\s\-]+$/g, '').trim();
+                    }
+                    if (!p) return;
+
+                    if (!booking && (/\d/.test(p) || idx === 0)) {
+                        booking = p.trim().replace(/[-/,\s]+$/, '');
+                        const words = booking.split(/\s+/);
+                        if (words.length > 1 && lineRegex.test(words[words.length - 1])) {
+                            if (!line) line = words[words.length - 1].toUpperCase();
+                            booking = words.slice(0, words.length - 1).join(' ').trim();
+                        }
+                        return;
+                    }
+
+                    // Fallback: if 4-part tuple (booking, line, qty, party) has an unlisted shipping line before qty
+                    if (!line && booking && !seenQty && (parts.length >= 3 || /\bLINE\b/i.test(p))) {
+                        line = p.toUpperCase();
+                        return;
+                    }
+
+                    blockRemarks.push(p);
+                });
+
+                const finalLine = line || defaultLine;
+                let locationDisplay = '';
+                if (booking && finalLine) {
+                    locationDisplay = `${booking} (${finalLine})`;
+                } else if (booking) {
+                    locationDisplay = booking;
+                } else if (finalLine) {
+                    locationDisplay = `${record.location || '-'} (${finalLine})`;
+                } else {
+                    locationDisplay = record.location || '-';
+                }
+
+                const combinedRemarks = [...blockRemarks, ...generalRemarks]
+                    .map(r => r.replace(/^[+&/,\s\-()]+|[+&/,\s\-()]+$/g, '').trim())
+                    .filter(r => r && /[A-Za-z0-9]/.test(r))
+                    .filter((v, i, a) => a.indexOf(v) === i);
+                const remarksDisplay = combinedRemarks.length > 0 ? combinedRemarks.join(', ') : '-';
+
+                const bookingKey = booking
+                    ? booking.replace(/[^A-Za-z0-9_-]/g, '_').toUpperCase()
+                    : `ROW_${bIdx}`;
+
+                return applyTridentNishuConfirmState({
+                    ...record,
+                    location: locationDisplay,
+                    container20: b20 > 0 ? String(b20) : '',
+                    container40: b40 > 0 ? String(b40) : '',
+                    containerDbl20: bDbl > 0 ? String(bDbl) : '',
+                    remarks: remarksDisplay,
+                    _isExpandedDisplayRow: true,
+                    _splitOrder: bIdx
+                }, record, bookingKey, remarksDisplay);
+            });
+
+            // Fallback if none of the booking blocks specified container quantities
+            const anyParsedQty = splitRows.some(r => (parseInt(r.container20) || 0) + (parseInt(r.container40) || 0) + (parseInt(r.containerDbl20) || 0) > 0);
+            if (!anyParsedQty && splitRows.length > 0) {
+                splitRows[0].container20 = record.container20 || '';
+                splitRows[0].container40 = record.container40 || '';
+                splitRows[0].containerDbl20 = record.containerDbl20 || '';
+            }
+
+            return splitRows;
+        }
+
+        function expandRecordsForDisplay(records) {
+            if (!Array.isArray(records)) return [];
+            const expanded = [];
+            records.forEach(r => {
+                expanded.push(...expandRecordForDisplay(r));
+            });
+            return expanded;
+        }
+
         function getVisibleRecordsForDate(selectedDate = getSelectedViewDate()) {
             if (!selectedDate) return [];
             return allRecords.filter(r => {
@@ -1679,23 +2060,69 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             renderCustomerSuggestions(this.value.toUpperCase());
         });
 
+        function getSalesFormFocusableElements() {
+            const ids = [
+                'customerName',
+                'location',
+                'salesPerson',
+                'container20',
+                'container40',
+                'containerDbl20',
+                'bookingNo',
+                'shippingLine',
+                'stuffingDate',
+                'priority',
+                'remarks',
+                'saveEntryBtn'
+            ];
+            return ids.map(id => document.getElementById(id)).filter(el => el && !el.disabled);
+        }
+
+        function focusNextFormField(currentEl) {
+            const fields = getSalesFormFocusableElements();
+            const idx = fields.indexOf(currentEl);
+            if (idx !== -1 && idx + 1 < fields.length) {
+                const nextEl = fields[idx + 1];
+                nextEl.focus();
+                if (typeof nextEl.select === 'function' && (nextEl.type === 'text' || nextEl.type === 'number')) {
+                    nextEl.select();
+                }
+            }
+        }
+
         // Event 3: Keydown (Arrow keys & Enter)
         custInput.addEventListener('keydown', function(e) {
             let x = suggestionBox.getElementsByTagName("li");
-            if (!x.length) return; // If list is empty/closed, do nothing
+            const isOpen = suggestionBox.style.display === 'block' && x.length > 0;
 
-            if (e.keyCode === 40) { // Arrow Down
+            if (isOpen && e.keyCode === 40) { // Arrow Down
+                e.preventDefault();
                 currentFocus++;
                 addActive(x);
-            } else if (e.keyCode === 38) { // Arrow Up
+            } else if (isOpen && e.keyCode === 38) { // Arrow Up
+                e.preventDefault();
                 currentFocus--;
                 addActive(x);
-            } else if (e.keyCode === 13) { // Enter
-                e.preventDefault(); // Stop form submission temporarily
-                if (currentFocus > -1) {
-                    if (x[currentFocus]) x[currentFocus].click(); // Simulate click on item
+            } else if (e.keyCode === 13 || e.key === 'Enter') { // Enter
+                e.preventDefault();
+                if (isOpen && currentFocus > -1 && x[currentFocus]) {
+                    x[currentFocus].click();
+                } else {
+                    suggestionBox.style.display = 'none';
                 }
+                focusNextFormField(custInput);
             }
+        });
+
+        // Enter key moves cursor to next box across the entire entry form
+        document.getElementById('salesEntryForm').addEventListener('keydown', function(e) {
+            if (e.key !== 'Enter' && e.keyCode !== 13) return;
+            const target = e.target;
+            if (!target || target === custInput) return; // Handled above
+            if (target.id === 'saveEntryBtn') return; // Allow Enter on Save button to submit
+            if (target.tagName === 'TEXTAREA' && e.shiftKey) return; // Allow Shift+Enter newline in Remarks
+            e.preventDefault();
+            focusNextFormField(target);
         });
 
         // Helper: Highlight active item
@@ -1929,28 +2356,161 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
 
         // --- Core Functions ---
+        function clearCustomerFilter() {
+            const input = document.getElementById('customerFilterInput');
+            if (input) input.value = '';
+            updateTableDisplay();
+        }
+
+        function matchesPlanningDateRow(row, selectedDate) {
+            if (!selectedDate) return false;
+            if (row.stuffingDate > selectedDate) return true;
+            if (row.stuffingDate === selectedDate) {
+                return row.entryDate === selectedDate || !!row._isNishuConfirmed;
+            }
+            return false;
+        }
+
+        function getDateFilteredRecords(selectedDate = getSelectedViewDate()) {
+            if (!selectedDate) return [];
+            const candidateRaw = allRecords.filter(r => {
+                if (matchesPlanningDateRow(r, selectedDate)) return true;
+                if (r.confirmedStuffingDates && typeof r.confirmedStuffingDates === 'object') {
+                    return Object.values(r.confirmedStuffingDates).some(d =>
+                        d > selectedDate || (d === selectedDate)
+                    );
+                }
+                return false;
+            });
+            // Expand and filter at row level so split bookings confirmed to future dates show accurately
+            return expandRecordsForDisplay(candidateRaw).filter(row => matchesPlanningDateRow(row, selectedDate));
+        }
+
+        function getActiveViewRecords(selectedDate = getSelectedViewDate()) {
+            const dateRecords = getDateFilteredRecords(selectedDate);
+            const custFilter = (document.getElementById('customerFilterInput')?.value || '').trim().toUpperCase();
+            if (custFilter) {
+                return dateRecords.filter(r => (r.customerName || '').toUpperCase().includes(custFilter));
+            }
+            return dateRecords;
+        }
+
+        function buildSummaryTablesHtml(displayRecords) {
+            let total20 = 0, total40 = 0, totalDbl = 0;
+            const summaryMap = {};
+            const dateMap = {};
+
+            displayRecords.forEach(r => {
+                const c20 = parseInt(r.container20) || 0;
+                const c40 = parseInt(r.container40) || 0;
+                const cDbl = parseInt(r.containerDbl20) || 0;
+
+                total20 += c20;
+                total40 += c40;
+                totalDbl += cDbl;
+
+                const sp = r.salesPerson || "Unknown";
+                if (!summaryMap[sp]) summaryMap[sp] = { c20: 0, c40: 0, cDbl: 0 };
+                summaryMap[sp].c20 += c20;
+                summaryMap[sp].c40 += c40;
+                summaryMap[sp].cDbl += cDbl;
+
+                const sDate = r.stuffingDate || "Unknown";
+                if (!dateMap[sDate]) dateMap[sDate] = { c20: 0, c40: 0, cDbl: 0 };
+                dateMap[sDate].c20 += c20;
+                dateMap[sDate].c40 += c40;
+                dateMap[sDate].cDbl += cDbl;
+            });
+            const totalTrailers = total20 + total40 + totalDbl;
+
+            let summaryHTML = `
+                <table class="summary-table">
+                    <tr>
+                        <th>Sales Person</th>
+                        <th>20"</th>
+                        <th>40"</th>
+                        <th>Dbl 20"</th>
+                        <th>Trailers</th>
+                    </tr>
+            `;
+            Object.keys(summaryMap).sort().forEach(sp => {
+                const d = summaryMap[sp];
+                const trailerCount = d.c20 + d.c40 + d.cDbl;
+                summaryHTML += `
+                    <tr>
+                        <td>${sp}</td>
+                        <td>${d.c20 || '-'}</td>
+                        <td>${d.c40 || '-'}</td>
+                        <td>${d.cDbl || '-'}</td>
+                        <td>${trailerCount}</td>
+                    </tr>
+                `;
+            });
+            summaryHTML += `
+                <tr class="summary-total-row">
+                    <td>Total ::</td>
+                    <td>${total20}</td>
+                    <td>${total40}</td>
+                    <td>${totalDbl}</td>
+                    <td>${totalTrailers}</td>
+                </tr>
+            </table>`;
+
+            let dateSummaryHTML = `
+                <table class="summary-table">
+                    <tr>
+                        <th>Stuffing Date</th>
+                        <th>20"</th>
+                        <th>40"</th>
+                        <th>Dbl 20"</th>
+                        <th>Trailers</th>
+                    </tr>
+            `;
+            Object.keys(dateMap).sort().forEach(dateKey => {
+                const d = dateMap[dateKey];
+                const trailerCount = d.c20 + d.c40 + d.cDbl;
+                const datePlain = formatDateForExcel(dateKey);
+                dateSummaryHTML += `
+                    <tr>
+                        <td>${datePlain}</td>
+                        <td>${d.c20 || '-'}</td>
+                        <td>${d.c40 || '-'}</td>
+                        <td>${d.cDbl || '-'}</td>
+                        <td>${trailerCount}</td>
+                    </tr>
+                `;
+            });
+            dateSummaryHTML += `
+                <tr class="summary-total-row">
+                    <td>Total ::</td>
+                    <td>${total20}</td>
+                    <td>${total40}</td>
+                    <td>${totalDbl}</td>
+                    <td>${totalTrailers}</td>
+                </tr>
+            </table>`;
+
+            return { summaryHTML, dateSummaryHTML };
+        }
+
         function updateTableDisplay() {
             const selectedDate = document.getElementById('viewDate').value;
-            if (!selectedDate) {
+            const custFilter = (document.getElementById('customerFilterInput')?.value || '').trim().toUpperCase();
+            const clearBtn = document.getElementById('clearCustomerFilterBtn');
+            if (clearBtn) clearBtn.style.display = custFilter ? 'inline-block' : 'none';
+
+            if (!selectedDate && !custFilter) {
                 renderTable([]);
                 return;
             }
 
             // If user selects a date older than loaded 1-month window while Online, expand query on demand
-            if (connectionMode === 'online' && currentLoadedSinceDate && selectedDate < currentLoadedSinceDate) {
+            if (connectionMode === 'online' && currentLoadedSinceDate && selectedDate && selectedDate < currentLoadedSinceDate) {
                 attachSalesListener(selectedDate);
             }
 
-            // NEW LOGIC: 
-            // 1. Future Dates: stuffingDate > selectedDate
-            // 2. Current/Selected Date: stuffingDate == selectedDate AND entryDate == selectedDate
-            const filteredRecords = allRecords.filter(r => {
-                if (r.stuffingDate > selectedDate) return true;
-                if (r.stuffingDate === selectedDate) {
-                    return r.entryDate === selectedDate;
-                }
-                return false;
-            });
+            const filteredRecords = getActiveViewRecords(selectedDate);
+            const displayRecords = expandRecordsForDisplay(filteredRecords);
 
             let total20 = 0, total40 = 0, totalDbl = 0;
             
@@ -1958,7 +2518,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             const summaryMap = {}; // { "Name": { c20: 0, c40: 0, cDbl: 0 } }
             const dateMap = {}; // { "Date": { c20: 0, c40: 0, cDbl: 0 } }
 
-            filteredRecords.forEach(r => {
+            displayRecords.forEach(r => {
                 const c20 = parseInt(r.container20) || 0;
                 const c40 = parseInt(r.container40) || 0;
                 const cDbl = parseInt(r.containerDbl20) || 0;
@@ -2074,8 +2634,8 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
 
             // Render both tables
-            renderTable(filteredRecords);                     
-            renderTable(filteredRecords, 'hiddenReportTable'); 
+            renderTable(displayRecords);                     
+            renderTable(displayRecords, 'hiddenReportTable'); 
         }      
 
                 function renderTable(records, targetTableId = 'reportTable') {
@@ -2113,13 +2673,17 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 return;
             }
             
-            // 1. Sort records: stuffingDate first, then salesPerson, then customerName
+            records = expandRecordsForDisplay(records);
+
+            // 1. Sort records: stuffingDate first, then salesPerson, then customerName, then split booking order
             records.sort((a, b) => {
                 const dateCompare = (a.stuffingDate || '').localeCompare(b.stuffingDate || '');
                 if (dateCompare !== 0) return dateCompare;
                 const salesCompare = (a.salesPerson || '').localeCompare(b.salesPerson || '');
                 if (salesCompare !== 0) return salesCompare;
-                return (a.customerName || '').localeCompare(b.customerName || '');
+                const custCompare = (a.customerName || '').localeCompare(b.customerName || '');
+                if (custCompare !== 0) return custCompare;
+                return (a._splitOrder || 0) - (b._splitOrder || 0);
             });
             
             // 2. Group records by stuffingDate
@@ -2171,7 +2735,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                     'Sr No.',
                     'Sales Person',
                     'Customer Name',
-                    'Location',
+                    'Location/Booking/Line',
                     '20"',
                     '40"',
                     'Double 20"',
@@ -2242,7 +2806,27 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
                     // 8. Stuffing Date
                     const dateCell = row.insertCell();
-                    dateCell.innerHTML = formatDateForDisplay(record.stuffingDate);
+                    if (record._isNotConfirm) {
+                        if (isReportTable) {
+                            const ncSpan = document.createElement('span');
+                            ncSpan.textContent = 'Not Confirm';
+                            ncSpan.className = 'not-confirm-date-link';
+                            ncSpan.title = 'Click to select Confirm Stuffing Date';
+                            ncSpan.onclick = () => openConfirmStuffingDateModal(record);
+                            dateCell.appendChild(ncSpan);
+                        } else {
+                            dateCell.innerHTML = `<span style="color:#dc2626; font-weight:bold;">Not Confirm</span>`;
+                        }
+                    } else if (isReportTable && record._isNishuConfirmed) {
+                        const confSpan = document.createElement('span');
+                        confSpan.textContent = formatDateForDisplay(record.stuffingDate);
+                        confSpan.style.cursor = 'pointer';
+                        confSpan.title = 'Confirmed Date (Click to change)';
+                        confSpan.onclick = () => openConfirmStuffingDateModal(record);
+                        dateCell.appendChild(confSpan);
+                    } else {
+                        dateCell.innerHTML = formatDateForDisplay(record.stuffingDate);
+                    }
 
                     // 9. Priority
                     const priorityCell = row.insertCell();
@@ -2355,9 +2939,13 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             const todayISO = new Date().toISOString().split('T')[0];
             let entryDateToSave = todayISO;
 
+            let existingConfirmedMap = null;
             if (editId) {
                 const oldRecord = allRecords.find(r => r.id === editId);
                 if (oldRecord && oldRecord.entryDate) entryDateToSave = oldRecord.entryDate;
+                if (oldRecord && oldRecord.confirmedStuffingDates && typeof oldRecord.confirmedStuffingDates === 'object') {
+                    existingConfirmedMap = { ...oldRecord.confirmedStuffingDates };
+                }
             }
 
             const custName = form.customerName.value.trim().toUpperCase();
@@ -2368,13 +2956,16 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 salesPerson: spName,
                 customerName: custName,
                 location: locName,
+                bookingNo: (form.bookingNo?.value || '').trim().toUpperCase(),
+                shippingLine: (form.shippingLine?.value || '').trim().toUpperCase(),
                 container20: form.container20.value.trim(),
                 container40: form.container40.value.trim(),
                 containerDbl20: form.containerDbl20.value.trim(),
                 stuffingDate: form.stuffingDate.value,
                 priority: form.priority.value,
                 remarks: form.remarks.value.trim(),
-                entryDate: entryDateToSave
+                entryDate: entryDateToSave,
+                ...(existingConfirmedMap ? { confirmedStuffingDates: existingConfirmedMap } : {})
             };
             
             let formIsValid = true;
@@ -2467,6 +3058,8 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             document.getElementById('salesPerson').value = record.salesPerson;
             document.getElementById('customerName').value = record.customerName;
             document.getElementById('location').value = record.location || '';
+            if (document.getElementById('bookingNo')) document.getElementById('bookingNo').value = record.bookingNo || '';
+            if (document.getElementById('shippingLine')) document.getElementById('shippingLine').value = record.shippingLine || '';
             document.getElementById('container20').value = record.container20;
             document.getElementById('container40').value = record.container40;
             document.getElementById('containerDbl20').value = record.containerDbl20;
@@ -2483,6 +3076,99 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             document.getElementById('customerName').dispatchEvent(event);
             
             window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openConfirmStuffingDateModal(record) {
+            if (!record) return;
+            const docId = record.id;
+            const bookingKey = record._bookingConfirmKey || '__ALL__';
+            const modal = document.getElementById('confirmStuffingDateModal');
+            const meta = document.getElementById('confirmStuffingDateMeta');
+            const dateInput = document.getElementById('confirmStuffingDateInput');
+            document.getElementById('confirmTargetDocId').value = docId;
+            document.getElementById('confirmTargetBookingKey').value = bookingKey;
+
+            if (meta) {
+                meta.innerHTML = `<strong>Customer:</strong> ${record.customerName || '-'}<br><strong>Booking / Line:</strong> ${record.location || '-'}<br><strong>Remarks:</strong> ${record.remarks || '-'}`;
+            }
+            if (dateInput) {
+                const todayISO = new Date().toISOString().split('T')[0];
+                dateInput.value = record.stuffingDate || todayISO;
+            }
+            if (modal) modal.style.display = 'flex';
+        }
+
+        function closeConfirmStuffingDateModal() {
+            const modal = document.getElementById('confirmStuffingDateModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function saveConfirmedStuffingDate() {
+            const docId = document.getElementById('confirmTargetDocId').value;
+            const bookingKey = document.getElementById('confirmTargetBookingKey').value || '__ALL__';
+            const newDate = document.getElementById('confirmStuffingDateInput').value;
+
+            if (!newDate) {
+                alert("Please select Confirm Stuffing Date.");
+                return;
+            }
+
+            const baseRecord = allRecords.find(r => r.id === docId);
+            if (!baseRecord) {
+                closeConfirmStuffingDateModal();
+                return;
+            }
+
+            const updatedConfirmedMap = {
+                ...(baseRecord.confirmedStuffingDates && typeof baseRecord.confirmedStuffingDates === 'object' ? baseRecord.confirmedStuffingDates : {}),
+                [bookingKey]: newDate
+            };
+
+            const buildPlainFromRecord = (rec) => ({
+                salesPerson: rec.salesPerson || '',
+                customerName: rec.customerName || '',
+                location: rec.location || '',
+                bookingNo: rec.bookingNo || '',
+                shippingLine: rec.shippingLine || '',
+                container20: rec.container20 || '',
+                container40: rec.container40 || '',
+                containerDbl20: rec.containerDbl20 || '',
+                stuffingDate: rec.stuffingDate || '',
+                priority: rec.priority || 'Normal',
+                remarks: rec.remarks || '',
+                entryDate: rec.entryDate || '',
+                confirmedStuffingDates: updatedConfirmedMap
+            });
+
+            if (connectionMode === 'offline' || docId.startsWith('offline_')) {
+                saveRecordLocally(docId, buildPlainFromRecord(baseRecord));
+                closeConfirmStuffingDateModal();
+                return;
+            }
+
+            try {
+                await withTimeout(
+                    SALES_COLLECTION.doc(docId).update({
+                        confirmedStuffingDates: updatedConfirmedMap,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    }),
+                    8000,
+                    'Firebase update timeout / Quota exceeded'
+                );
+                closeConfirmStuffingDateModal();
+            } catch (e) {
+                console.error("Confirm stuffing date error:", e);
+                if (isQuotaOrNetworkError(e)) {
+                    const saveOffline = confirm("⚠️ Firebase Quota Exceeded (ya network issue)! Kya aap Confirm Stuffing Date ko OFFLINE save karna chahte hain?");
+                    if (saveOffline) {
+                        await setConnectionMode('offline', { skipSync: true });
+                        saveRecordLocally(docId, buildPlainFromRecord(baseRecord));
+                        closeConfirmStuffingDateModal();
+                    }
+                } else {
+                    alert("Error saving confirmed date: " + e.message);
+                }
+            }
         }
 
         async function deleteRecord(docId) {
@@ -2581,19 +3267,14 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             function downloadSalesDataAsExcel() {
           const selectedDate = document.getElementById('viewDate').value;
           
-          // NEW FILTER LOGIC APPLIED HERE AS WELL
-          const records = allRecords.filter(r => {
-                if (r.stuffingDate > selectedDate) return true;
-                if (r.stuffingDate === selectedDate) {
-                    return r.entryDate === selectedDate;
-                }
-                return false;
-          });
+          const rawRecords = getActiveViewRecords(selectedDate);
           
-          if (records.length === 0) {
+          if (rawRecords.length === 0) {
               alert("इस तारीख par koi data available nahi hai (based on current logic).");
               return;
           }
+
+          const records = expandRecordsForDisplay(rawRecords);
       
           // Sort
           records.sort((a, b) => {
@@ -2601,7 +3282,9 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
               if (dateCompare !== 0) return dateCompare;
               const salesCompare = (a.salesPerson || '').localeCompare(b.salesPerson || '');
               if (salesCompare !== 0) return salesCompare;
-              return (a.customerName || '').localeCompare(b.customerName || '');
+              const custCompare = (a.customerName || '').localeCompare(b.customerName || '');
+              if (custCompare !== 0) return custCompare;
+              return (a._splitOrder || 0) - (b._splitOrder || 0);
           });
       
           let total20 = 0, total40 = 0, totalDbl = 0;
@@ -2688,7 +3371,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                       <th style="background-color: #333333; color: white; width: 50px;">Sr No.</th>
                       <th style="background-color: #333333; color: white; width: 120px;">Sales Person</th>
                       <th style="background-color: #333333; color: white; width: 200px;">Customer Name</th>
-                      <th style="background-color: #333333; color: white; width: 100px;">Location</th>
+                      <th style="background-color: #333333; color: white; width: 160px;">Location/Booking/Line</th>
                       <th style="background-color: #333333; color: white; width: 30px;">20"</th>
                       <th style="background-color: #333333; color: white; width: 30px;">40"</th>
                       <th style="background-color: #333333; color: white; width: 80px;">Double 20"</th>
@@ -2721,7 +3404,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                           <td class="text-center">${c20 || ''}</td>
                           <td class="text-center">${c40 || ''}</td>
                           <td class="text-center">${cDbl || ''}</td>
-                          <td class="text-center">${getPlainDate(r.stuffingDate)}</td>
+                          <td class="text-center">${r._isNotConfirm ? '<span style="color:#dc2626; font-weight:bold;">Not Confirm</span>' : getPlainDate(r.stuffingDate)}</td>
                           <td class="text-center" ${priorityStyle}>${r.priority}</td>
                           <td>${r.remarks || '-'}</td>
                       </tr>
@@ -2757,12 +3440,276 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
           document.body.removeChild(a);
       }
 
+// --- PLANNING EXPORT (ONLY TRIDENT DHAULA, SOCCER, JAWANDSONS) ---
+        function getPlanningRecordsForDate(selectedDate = getSelectedViewDate()) {
+            const rawDateRecords = getDateFilteredRecords(selectedDate).filter(r => shouldSplitBookingsForCustomer(r.customerName));
+            return expandRecordsForDisplay(rawDateRecords);
+        }
+
+        function openPlanningChoiceModal() {
+            const selectedDate = document.getElementById('viewDate').value;
+            const planningRecords = getPlanningRecordsForDate(selectedDate);
+            if (planningRecords.length === 0) {
+                alert("Is date par TRIDENT DHAULA, SOCCER, ya JAWANDSONS ka koi data nahi hai.");
+                return;
+            }
+            const modal = document.getElementById('planningChoiceModal');
+            if (modal) modal.style.display = 'flex';
+        }
+
+        function closePlanningChoiceModal() {
+            const modal = document.getElementById('planningChoiceModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function confirmPlanningChoice(choice) {
+            closePlanningChoiceModal();
+            if (choice === 'excel') {
+                await downloadPlanningExcel();
+            } else if (choice === 'image') {
+                await downloadPlanningImage();
+            }
+        }
+
+        async function downloadPlanningExcel() {
+            const selectedDate = document.getElementById('viewDate').value;
+            const records = getPlanningRecordsForDate(selectedDate);
+            if (records.length === 0) {
+                alert("Is date par TRIDENT DHAULA, SOCCER, ya JAWANDSONS ka koi data nahi hai.");
+                return;
+            }
+
+            const getPlanningCustRank = (name) => {
+                const u = (name || '').toUpperCase();
+                if (u.includes('TRIDENT')) return 1;
+                if (u.includes('SOCCER')) return 2;
+                if (u.includes('JAWANDSON')) return 3;
+                return 4;
+            };
+
+            records.sort((a, b) => {
+                const dateCompare = (a.stuffingDate || '').localeCompare(b.stuffingDate || '');
+                if (dateCompare !== 0) return dateCompare;
+                const rankDiff = getPlanningCustRank(a.customerName) - getPlanningCustRank(b.customerName);
+                if (rankDiff !== 0) return rankDiff;
+                const custCompare = (a.customerName || '').localeCompare(b.customerName || '');
+                if (custCompare !== 0) return custCompare;
+                return (a._splitOrder || 0) - (b._splitOrder || 0);
+            });
+
+            function getPlainDate(dateStr) {
+                if (!dateStr) return '';
+                const d = parseIsoDateLocal(dateStr) || new Date(dateStr);
+                const dd = String(d.getDate()).padStart(2, '0');
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const yyyy = d.getFullYear();
+                return `${dd}-${mm}-${yyyy}`;
+            }
+
+            const excelGroups = {};
+            records.forEach(r => {
+                const sDate = r.stuffingDate || 'Unknown';
+                if (!excelGroups[sDate]) excelGroups[sDate] = [];
+                excelGroups[sDate].push(r);
+            });
+            const excelSortedDates = Object.keys(excelGroups).sort();
+
+            if (typeof ExcelJS === 'undefined') {
+                alert("ExcelJS library load nahi hui (internet check karein).");
+                return;
+            }
+
+            const workbook = new ExcelJS.Workbook();
+            const worksheet = workbook.addWorksheet('Planning', {
+                views: [{ showGridLines: true }],
+                pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+            });
+
+            // Track max widths for auto-fit (columns 1..7)
+            const colWidths = [8, 25, 24, 7, 7, 15, 20];
+            const trackWidth = (colIdx, val) => {
+                const len = String(val || '').length;
+                if (len + 3 > colWidths[colIdx]) {
+                    colWidths[colIdx] = Math.min(60, len + 3);
+                }
+            };
+
+            const thinBorder = {
+                top: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+                left: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+                bottom: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+                right: { style: 'thin', color: { argb: 'FFBFBFBF' } }
+            };
+
+            const headerBorder = {
+                top: { style: 'thin', color: { argb: 'FF666666' } },
+                left: { style: 'thin', color: { argb: 'FF666666' } },
+                bottom: { style: 'thin', color: { argb: 'FF666666' } },
+                right: { style: 'thin', color: { argb: 'FF666666' } }
+            };
+
+            excelSortedDates.forEach(dateKey => {
+                const dateRecords = excelGroups[dateKey];
+                let dateTotal20 = 0, dateTotal40 = 0, dateTotalDbl = 0;
+                dateRecords.forEach(r => {
+                    dateTotal20 += parseInt(r.container20) || 0;
+                    dateTotal40 += parseInt(r.container40) || 0;
+                    dateTotalDbl += parseInt(r.containerDbl20) || 0;
+                });
+                const dateTotalTrailers = dateTotal20 + dateTotal40 + dateTotalDbl;
+
+                // Row 1: Stuffing Date Banner (strictly merged A..G only)
+                const bannerText = `Stuffing Date :: ${formatStuffingDateHeader(dateKey)}     Total trailers : ${dateTotalTrailers}`;
+                const bannerRow = worksheet.addRow([bannerText, '', '', '', '', '', '']);
+                bannerRow.height = 22;
+                const bannerRowNum = bannerRow.number;
+                worksheet.mergeCells(bannerRowNum, 1, bannerRowNum, 7);
+                for (let c = 1; c <= 7; c++) {
+                    const cell = bannerRow.getCell(c);
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2F5597' } };
+                    cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+                    cell.alignment = { horizontal: 'left', vertical: 'middle' };
+                    cell.border = {
+                        top: { style: 'thin', color: { argb: 'FF2F5597' } },
+                        left: { style: 'thin', color: { argb: 'FF2F5597' } },
+                        bottom: { style: 'thin', color: { argb: 'FF2F5597' } },
+                        right: { style: 'thin', color: { argb: 'FF2F5597' } }
+                    };
+                }
+
+                // Row 2: Column Headers (A..G)
+                const headers = ['Sr No.', 'Customer Name', 'Location/Booking/Line', '20"', '40"', 'Stuffing Date', 'Remarks'];
+                const headerRow = worksheet.addRow(headers);
+                headerRow.height = 20;
+                headers.forEach((h, idx) => {
+                    trackWidth(idx, h);
+                    const cell = headerRow.getCell(idx + 1);
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF333333' } };
+                    cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+                    cell.alignment = {
+                        horizontal: (idx === 0 || idx === 3 || idx === 4 || idx === 5) ? 'center' : 'left',
+                        vertical: 'middle'
+                    };
+                    cell.border = headerBorder;
+                });
+
+                // Data Rows
+                dateRecords.forEach((r, i) => {
+                    const c20 = parseInt(r.container20) || 0;
+                    const c40 = parseInt(r.container40) || 0;
+                    const custVal = r.customerName || '-';
+                    const locVal = r.location || '-';
+                    const dateVal = r._isNotConfirm ? 'Not Confirm' : getPlainDate(r.stuffingDate);
+                    const remVal = r.remarks || '-';
+
+                    const rowValues = [
+                        i + 1,
+                        custVal,
+                        locVal,
+                        c20 > 0 ? c20 : '',
+                        c40 > 0 ? c40 : '',
+                        dateVal,
+                        remVal
+                    ];
+
+                    rowValues.forEach((v, idx) => trackWidth(idx, v));
+
+                    const dataRow = worksheet.addRow(rowValues);
+                    dataRow.height = 19;
+                    for (let c = 1; c <= 7; c++) {
+                        const cell = dataRow.getCell(c);
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+                        let fontColor = 'FF000000';
+                        if (c === 7) fontColor = 'FF0056B3';
+                        else if (c === 6 && r._isNotConfirm) fontColor = 'FFDC2626';
+                        cell.font = {
+                            name: 'Arial',
+                            size: 10,
+                            bold: true,
+                            color: { argb: fontColor }
+                        };
+                        cell.alignment = {
+                            horizontal: (c === 1 || c === 4 || c === 5 || c === 6) ? 'center' : 'left',
+                            vertical: 'middle'
+                        };
+                        cell.border = thinBorder;
+                    }
+                });
+            });
+
+            // Apply auto-fitted column widths
+            for (let c = 1; c <= 7; c++) {
+                worksheet.getColumn(c).width = colWidths[c - 1];
+            }
+
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Planning_Report_${selectedDate}.xlsx`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+        }
+
+        async function downloadPlanningImage() {
+            const selectedDate = document.getElementById('viewDate').value;
+            const planningRecords = getPlanningRecordsForDate(selectedDate);
+            if (planningRecords.length === 0) {
+                alert("Is date par TRIDENT DHAULA, SOCCER, ya JAWANDSONS ka koi data nahi hai.");
+                return;
+            }
+
+            const { summaryHTML, dateSummaryHTML } = buildSummaryTablesHtml(planningRecords);
+            document.getElementById('photoSummarySection').innerHTML = summaryHTML;
+            document.getElementById('photoStuffingSummary').innerHTML = dateSummaryHTML;
+            renderTable(planningRecords, 'hiddenReportTable');
+
+            await new Promise(resolve => setTimeout(resolve, 800));
+
+            const wrapper = document.getElementById('hiddenReportTableWrapper');
+            wrapper.style.position = 'absolute';
+            wrapper.style.left = '0';
+            wrapper.style.top = '0';
+            wrapper.style.width = wrapper.scrollWidth + 'px';
+            wrapper.style.backgroundColor = '#ffffff';
+
+            try {
+                const canvas = await html2canvas(wrapper, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    windowWidth: wrapper.scrollWidth + 40,
+                    windowHeight: wrapper.scrollHeight + 40
+                });
+
+                const imageURL = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.href = imageURL;
+                link.download = `Planning_Report_${selectedDate}.png`;
+                link.click();
+
+                alert("✅ Planning Image (Trident, Soccer, Jawandsons) सफलतापूर्वक डाउनलोड हो गई है।");
+            } catch (err) {
+                console.error("Planning photo capture error:", err);
+                alert("फोटो बनाने में समस्या आई। कृपया पेज रिफ्रेश कर दोबारा प्रयास करें।");
+            } finally {
+                wrapper.style.left = '-9999px';
+                wrapper.style.width = 'auto';
+                // Restore hiddenReportTable & summaries back to full active view
+                updateTableDisplay();
+            }
+        }
+
 // --- NEW: EMAIL REPORT (OUTLOOK COPY) ---
         async function emailReport() {
             const selectedDate = document.getElementById('viewDate').value;
             
             // NEW FILTER LOGIC APPLIED HERE AS WELL
-            const visibleRecords = allRecords.filter(r => {
+            const rawVisibleRecords = allRecords.filter(r => {
                 if (r.stuffingDate > selectedDate) return true;
                 if (r.stuffingDate === selectedDate) {
                     return r.entryDate === selectedDate;
@@ -2770,10 +3717,12 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 return false;
             });
 
-            if (visibleRecords.length === 0) {
+            if (rawVisibleRecords.length === 0) {
                 alert("Email karne ke liye is date par koi data nahi hai.");
                 return;
             }
+
+            const visibleRecords = expandRecordsForDisplay(rawVisibleRecords);
 
             visibleRecords.sort((a, b) => {
                 const salesCompare = (a.salesPerson || '').localeCompare(b.salesPerson || '');
@@ -2913,13 +3862,15 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                         <tbody>
 `;
 
-            // 1. Sort visibleRecords: stuffingDate first, then salesPerson, then customerName
+            // 1. Sort visibleRecords: stuffingDate first, then salesPerson, then customerName, then split booking order
             visibleRecords.sort((a, b) => {
                 const dateCompare = (a.stuffingDate || '').localeCompare(b.stuffingDate || '');
                 if (dateCompare !== 0) return dateCompare;
                 const salesCompare = (a.salesPerson || '').localeCompare(b.salesPerson || '');
                 if (salesCompare !== 0) return salesCompare;
-                return (a.customerName || '').localeCompare(b.customerName || '');
+                const custCompare = (a.customerName || '').localeCompare(b.customerName || '');
+                if (custCompare !== 0) return custCompare;
+                return (a._splitOrder || 0) - (b._splitOrder || 0);
             });
 
             // 2. Group by stuffingDate
@@ -2963,7 +3914,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                     <th style="padding:5px; border:1px solid black;">Sr No.</th>
                     <th style="padding:5px; border:1px solid black;">Sales Person</th>
                     <th style="padding:5px; border:1px solid black;">Customer Name</th>
-                    <th style="padding:5px; border:1px solid black;">Location</th>
+                    <th style="padding:5px; border:1px solid black;">Location/Booking/Line</th>
                     <th style="padding:5px; border:1px solid black;">20"</th>
                     <th style="padding:5px; border:1px solid black;">40"</th>
                     <th style="padding:5px; border:1px solid black;">Double 20"</th>
@@ -3040,19 +3991,14 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
        async function shareReportOnWhatsApp() {
     const selectedDate = document.getElementById('viewDate').value;
     
-    // NEW FILTER LOGIC APPLIED HERE AS WELL
-    const visibleRecords = allRecords.filter(r => {
-                if (r.stuffingDate > selectedDate) return true;
-                if (r.stuffingDate === selectedDate) {
-                    return r.entryDate === selectedDate;
-                }
-                return false;
-    });
+    const rawVisibleRecords = getActiveViewRecords(selectedDate);
     
-    if (visibleRecords.length === 0) {
+    if (rawVisibleRecords.length === 0) {
         alert("Share करने के लिए इस तारीख पर कोई डेटा नहीं है।");
         return;
     }
+
+    const visibleRecords = expandRecordsForDisplay(rawVisibleRecords);
 
     // पहले पूरी तरह रेंडर कर लें
     renderTable(visibleRecords);
@@ -3099,18 +4045,14 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 async function downloadReportAsPDF() {
     const selectedDate = document.getElementById('viewDate').value;
     
-    const visibleRecords = allRecords.filter(r => {
-        if (r.stuffingDate > selectedDate) return true;
-        if (r.stuffingDate === selectedDate) {
-            return r.entryDate === selectedDate;
-        }
-        return false;
-    });
+    const rawVisibleRecords = getActiveViewRecords(selectedDate);
     
-    if (visibleRecords.length === 0) {
+    if (rawVisibleRecords.length === 0) {
         alert("PDF बनाने के लिए इस तारीख पर कोई डेटा नहीं है।");
         return;
     }
+
+    const visibleRecords = expandRecordsForDisplay(rawVisibleRecords);
 
     const pdfBtn = document.getElementById('downloadPdfBtn');
     const originalBtnText = pdfBtn ? pdfBtn.textContent : '';
@@ -3128,13 +4070,15 @@ async function downloadReportAsPDF() {
             return;
         }
 
-        // 1. Sort records: stuffingDate first, then salesPerson, then customerName
+        // 1. Sort records: stuffingDate first, then salesPerson, then customerName, then split booking order
         visibleRecords.sort((a, b) => {
             const dateCompare = (a.stuffingDate || '').localeCompare(b.stuffingDate || '');
             if (dateCompare !== 0) return dateCompare;
             const salesCompare = (a.salesPerson || '').localeCompare(b.salesPerson || '');
             if (salesCompare !== 0) return salesCompare;
-            return (a.customerName || '').localeCompare(b.customerName || '');
+            const custCompare = (a.customerName || '').localeCompare(b.customerName || '');
+            if (custCompare !== 0) return custCompare;
+            return (a._splitOrder || 0) - (b._splitOrder || 0);
         });
 
         // 2. Group records by stuffingDate
@@ -3279,7 +4223,7 @@ async function downloadReportAsPDF() {
                         <td style="text-align: center; border: 1px solid #333; padding: 6px 2px; font-weight: bold;">${c20 > 0 ? c20 : ''}</td>
                         <td style="text-align: center; border: 1px solid #333; padding: 6px 2px; font-weight: bold;">${c40 > 0 ? c40 : ''}</td>
                         <td style="text-align: center; border: 1px solid #333; padding: 6px 2px; font-weight: bold;">${cDbl20 > 0 ? cDbl20 : ''}</td>
-                        <td style="text-align: center; border: 1px solid #333; padding: 6px 4px; font-weight: bold;">${formatDateForDisplay(record.stuffingDate)}</td>
+                        <td style="text-align: center; border: 1px solid #333; padding: 6px 4px; font-weight: bold;">${record._isNotConfirm ? '<span style="color:#dc2626; font-weight:bold;">Not Confirm</span>' : formatDateForDisplay(record.stuffingDate)}</td>
                         <td style="text-align: center; border: 1px solid #333; padding: 6px 4px; font-weight: bold; ${priorityBg}">${record.priority || 'Normal'}</td>
                         <td style="border: 1px solid #333; padding: 6px 8px; color: #0056b3; font-size: 0.82em; font-weight: 700; line-height: 1.2;">${record.remarks || '-'}</td>
                     </tr>
@@ -3293,8 +4237,8 @@ async function downloadReportAsPDF() {
                     <colgroup>
                         <col style="width: 54px;">
                         <col style="width: 90px;">
-                        <col style="width: 260px;">
-                        <col style="width: 145px;">
+                        <col style="width: 230px;">
+                        <col style="width: 175px;">
                         <col style="width: 34px;">
                         <col style="width: 34px;">
                         <col style="width: 70px;">
@@ -3312,7 +4256,7 @@ async function downloadReportAsPDF() {
                             <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; background-color: #333; color: white;">Sr No.</th>
                             <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; background-color: #333; color: white;">Sales Person</th>
                             <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; background-color: #333; color: white;">Customer Name</th>
-                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; background-color: #333; color: white;">Location</th>
+                            <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; background-color: #333; color: white;">Location/Booking/Line</th>
                             <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; text-align: center; background-color: #333; color: white;">20"</th>
                             <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; text-align: center; background-color: #333; color: white;">40"</th>
                             <th style="padding: 6px 8px; border: 1px solid #333; font-size: 12px; text-transform: uppercase; text-align: center; background-color: #333; color: white;">Double 20"</th>
