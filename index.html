@@ -358,8 +358,8 @@
         /* Column Widths */
         #reportTable th:nth-child(1), #reportTable td:nth-child(1) { width: 54px; min-width: 54px; max-width: 54px; text-align: center; white-space: nowrap; } /* Sr No */
         #reportTable th:nth-child(2), #reportTable td:nth-child(2) { width: 86px; min-width: 86px; max-width: 86px; } /* Sales Person */
-        #reportTable th:nth-child(3), #reportTable td:nth-child(3) { width: 214px; min-width: 214px; max-width: 214px; overflow: hidden; text-overflow: ellipsis; } /* Customer Name */
-        #reportTable th:nth-child(4), #reportTable td:nth-child(4) { width: 172px; min-width: 172px; max-width: 172px; overflow: hidden; text-overflow: ellipsis; } /* Location/Booking/Line */
+        #reportTable th:nth-child(3), #reportTable td:nth-child(3) { min-width: 214px; overflow: hidden; text-overflow: ellipsis; } /* Customer Name */
+        #reportTable th:nth-child(4), #reportTable td:nth-child(4), #reportTable th.col-loc, #reportTable td.col-loc { width: auto; max-width: none; white-space: nowrap; overflow: visible; text-overflow: clip; } /* Location/Booking/Line */
         #reportTable th:nth-child(5), #reportTable td:nth-child(5) { width: 26px !important; min-width: 26px !important; max-width: 26px !important; text-align: center; padding-left: 1px !important; padding-right: 1px !important; } /* 20 */
         #reportTable th:nth-child(6), #reportTable td:nth-child(6) { width: 26px !important; min-width: 26px !important; max-width: 26px !important; text-align: center; padding-left: 1px !important; padding-right: 1px !important; } /* 40 */
         #reportTable th:nth-child(7), #reportTable td:nth-child(7) { width: 66px; min-width: 66px; text-align: center; } /* Dbl */
@@ -3029,14 +3029,14 @@
                         <colgroup>
                             <col style="width: 54px;">
                             <col style="width: 86px;">
-                            <col style="width: 214px;">
-                            <col style="width: 172px;">
+                            <col id="custColGroup" style="width: 214px;">
+                            <col id="locColGroup" style="width: 172px;">
                             <col style="width: 26px;">
                             <col style="width: 26px;">
                             <col style="width: 66px;">
                             <col style="width: 92px;">
                             <col style="width: 74px;">
-                            <col style="width: 102px;">
+                            <col id="remarksColGroup" style="width: 102px;">
                             <col style="width: 119px;">
                         </colgroup>
                         <thead>
@@ -4161,12 +4161,12 @@
                         dataRows = rows.slice(1);
                     }
 
-                    const docs = [];
+                    const docMap = new Map();
                     dataRows.forEach(r => {
                         const doc = _gsRowToDoc(sheetName, headers, r);
-                        if (doc) docs.push(doc);
+                        if (doc) docMap.set(doc.id, doc);
                     });
-                    resolve(docs);
+                    resolve(Array.from(docMap.values()));
                 };
 
                 script.onerror = () => {
@@ -5334,14 +5334,19 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             return document.getElementById('viewDate')?.value || '';
         }
 
+        function joinLocationBookingLine(loc, bkg, line) {
+            const parts = [];
+            [loc, bkg, line].forEach(val => {
+                const s = String(val || '').trim();
+                if (s && !parts.some(p => p.toUpperCase() === s.toUpperCase())) {
+                    parts.push(s);
+                }
+            });
+            return parts.length > 0 ? parts.join(' / ') : '-';
+        }
+
         function formatLocationBookingLine(record) {
-            const bkg = (record.bookingNo || '').trim();
-            const line = (record.shippingLine || '').trim();
-            const loc = (record.location || '').trim();
-            if (bkg && line) return `${bkg} (${line})`;
-            if (bkg) return bkg;
-            if (line) return loc ? `${loc} (${line})` : line;
-            return loc || '-';
+            return joinLocationBookingLine(record.location, record.bookingNo, record.shippingLine);
         }
 
         function shouldSplitBookingsForCustomer(customerName) {
@@ -5554,16 +5559,8 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 });
 
                 const finalLine = line || defaultLine;
-                let locationDisplay = '';
-                if (booking && finalLine) {
-                    locationDisplay = `${booking} (${finalLine})`;
-                } else if (booking) {
-                    locationDisplay = booking;
-                } else if (finalLine) {
-                    locationDisplay = `${record.location || '-'} (${finalLine})`;
-                } else {
-                    locationDisplay = record.location || '-';
-                }
+                const baseLoc = (record.location || '').trim();
+                const locationDisplay = joinLocationBookingLine(baseLoc, booking, finalLine);
 
                 const combinedRemarks = [...blockRemarks, ...generalRemarks]
                     .map(r => r.replace(/^[+&/,\s\-()]+|[+&/,\s\-()]+$/g, '').trim())
@@ -6438,6 +6435,34 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             const selectedDate = document.getElementById('viewDate')?.value || '';
             const isReportTable = (targetTableId === 'reportTable');
             const totalCols = isReportTable ? 11 : 10;
+
+            if (isReportTable) {
+                const locCol = document.getElementById('locColGroup');
+                const custCol = document.getElementById('custColGroup');
+                const remCol = document.getElementById('remarksColGroup');
+                const measureCanvas = renderTable._measureCanvas || (renderTable._measureCanvas = document.createElement('canvas'));
+                const ctx = measureCanvas.getContext('2d');
+                ctx.font = 'bold 12px Arial, sans-serif';
+                let maxLocWidth = ctx.measureText('Location/Booking/Line').width;
+                records.forEach(r => {
+                    const w = ctx.measureText(String(r.location || '-')).width;
+                    if (w > maxLocWidth) maxLocWidth = w;
+                });
+                const fittedLocWidth = Math.max(150, Math.ceil(maxLocWidth + 12));
+                const baseTotal = 54 + 86 + 214 + fittedLocWidth + 26 + 26 + 66 + 92 + 74 + 102 + 119;
+                const parentW = table.parentElement ? table.parentElement.clientWidth : 0;
+                const extra = Math.max(0, parentW - baseTotal);
+                const custExtra = Math.min(70, extra);
+                const remExtra = Math.max(0, extra - custExtra);
+
+                if (custCol) custCol.style.width = (214 + custExtra) + 'px';
+                if (locCol) locCol.style.width = fittedLocWidth + 'px';
+                if (remCol) remCol.style.width = (102 + remExtra) + 'px';
+
+                const finalWidth = Math.max(baseTotal, parentW);
+                table.style.width = finalWidth + 'px';
+                table.style.minWidth = finalWidth + 'px';
+            }
             
             const thead = table.querySelector('thead');
             if (thead) thead.style.display = 'none';
@@ -6583,10 +6608,11 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
                     // 4. Location
                     const locationCell = row.insertCell();
+                    locationCell.className = 'col-loc';
                     locationCell.textContent = record.location || '-';
                     locationCell.style.whiteSpace = 'nowrap';
-                    locationCell.style.overflow = 'hidden';
-                    locationCell.style.textOverflow = 'ellipsis';
+                    locationCell.style.overflow = 'visible';
+                    locationCell.style.textOverflow = 'clip';
 
                     // 5. 20"
                     row.insertCell().textContent = c20 > 0 ? c20 : '';
@@ -6804,14 +6830,27 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
             try {
                 if (editId && editId.startsWith('offline_')) {
-                    await withTimeout(SALES_COLLECTION.add(firestoreData), 8000, 'Firebase write timeout / Quota exceeded');
+                    const addedRef = await withTimeout(SALES_COLLECTION.add(firestoreData), 20000, 'Google Sheets write timeout');
                     offlineNewRecords = offlineNewRecords.filter(item => item.tempId !== editId);
                     saveOfflineQueue();
+                    const newRow = { ...plainFormData, id: addedRef.id, timestamp: new Date().toISOString() };
+                    onlineRecords = [...onlineRecords.filter(r => r.id !== addedRef.id), newRow];
+                    saveCachedOnlineRecords();
                     rebuildMergedRecords();
                 } else if (editId) {
-                    await withTimeout(SALES_COLLECTION.doc(editId).update(firestoreData), 8000, 'Firebase update timeout / Quota exceeded');
+                    await withTimeout(SALES_COLLECTION.doc(editId).update(firestoreData), 20000, 'Google Sheets update timeout');
+                    const idx = onlineRecords.findIndex(r => r.id === editId);
+                    if (idx > -1) {
+                        onlineRecords[idx] = { ...onlineRecords[idx], ...plainFormData, id: editId, timestamp: new Date().toISOString() };
+                        saveCachedOnlineRecords();
+                        rebuildMergedRecords();
+                    }
                 } else {
-                    await withTimeout(SALES_COLLECTION.add(firestoreData), 8000, 'Firebase write timeout / Quota exceeded');
+                    const addedRef = await withTimeout(SALES_COLLECTION.add(firestoreData), 20000, 'Google Sheets write timeout');
+                    const newRow = { ...plainFormData, id: addedRef.id, timestamp: new Date().toISOString() };
+                    onlineRecords = [...onlineRecords.filter(r => r.id !== addedRef.id), newRow];
+                    saveCachedOnlineRecords();
+                    rebuildMergedRecords();
                 }
                 
                 // AUTO-LEARN MASTER DATA (Skipped automatically if already identical)
@@ -6983,7 +7022,10 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             }
 
             try {
-                await withTimeout(SALES_COLLECTION.doc(docId).delete(), 8000, 'Firebase delete timeout / Quota exceeded');
+                await withTimeout(SALES_COLLECTION.doc(docId).delete(), 20000, 'Google Sheets delete timeout');
+                onlineRecords = onlineRecords.filter(r => r.id !== docId);
+                saveCachedOnlineRecords();
+                rebuildMergedRecords();
                 resetForm();
             } catch (e) {
                 console.error(e);
