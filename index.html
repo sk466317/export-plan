@@ -3896,7 +3896,12 @@
                 <h3 style="margin:0; color:#0056b3; font-size:1.05rem;">Planning Export (Trident, Soccer, Jawandsons)</h3>
                 <button type="button" onclick="closePlanningChoiceModal()" style="background:#dc3545; color:#fff; border:none; border-radius:4px; padding:3px 9px; font-weight:bold; cursor:pointer;">✕</button>
             </div>
-            <p style="font-size:1rem; font-weight:bold; color:#1e293b; margin:14px 0 18px 0;">Do you want Excel or Image?</p>
+            <div style="margin: 10px 0 14px 0; text-align:left; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px;">
+                <label for="planningExportDate" style="display:block; font-size:0.82rem; font-weight:bold; color:#1e293b; margin-bottom:5px;">📅 Select Planning Date:</label>
+                <input type="date" id="planningExportDate" onchange="updatePlanningModalPreview()" style="width:100%; padding:7px 9px; border:2px solid #007bff; border-radius:5px; font-size:0.95rem; font-weight:bold; box-sizing:border-box;">
+                <div id="planningModalCountInfo" style="margin-top:6px; font-size:0.78rem; font-weight:bold; color:#0f766e;"></div>
+            </div>
+            <p style="font-size:1rem; font-weight:bold; color:#1e293b; margin:10px 0 16px 0;">Do you want Excel or Image?</p>
             <div style="display:flex; justify-content:center; gap:12px;">
                 <button type="button" onclick="confirmPlanningChoice('excel')" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:10px 22px; font-size:0.95rem; font-weight:bold; cursor:pointer;">Yes (Excel)</button>
                 <button type="button" onclick="confirmPlanningChoice('image')" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:10px 22px; font-size:0.95rem; font-weight:bold; cursor:pointer;">No (Image)</button>
@@ -3950,7 +3955,7 @@
                 <col style="width: 54px;">
                 <col style="width: 90px;">
                 <col style="width: 230px;">
-                <col style="width: 175px;">
+                <col style="width: auto;">
                 <col style="width: 34px;">
                 <col style="width: 34px;">
                 <col style="width: 70px;">
@@ -4021,6 +4026,7 @@
                 if (typeof connectionMode !== 'undefined' && connectionMode === 'online') {
                     if (typeof attachSalesListener === 'function') attachSalesListener(currentLoadedSinceDate || getDaysAgoISO(30));
                     if (typeof attachMasterListener === 'function') attachMasterListener();
+                    if (typeof attachBookingStatusListeners === 'function') attachBookingStatusListeners();
                 }
                 return true;
             } catch (err) {
@@ -4123,7 +4129,27 @@
             return { id, data };
         }
 
-        function _gsFetchGvizRows(sheetName, timeoutMs = 20000) {
+        const GSHEETS_TAB_GIDS = {
+            sales_records: '209304113',
+            customer_masters: '1328713734',
+            dispatch_records: '1782050901',
+            status_remarks: '2119991177',
+            manual_booking_maps: '1787090693'
+        };
+        const _gsInFlightReads = new Map();
+        const _gsReadMicroCache = new Map();
+        let _gsLastReadLaunchTs = 0;
+
+        function _gsWaitReadSlot() {
+            const now = Date.now();
+            const gap = 140;
+            const nextAt = Math.max(now, _gsLastReadLaunchTs + gap);
+            _gsLastReadLaunchTs = nextAt;
+            const delay = nextAt - now;
+            return delay > 0 ? new Promise(r => setTimeout(r, delay)) : Promise.resolve();
+        }
+
+        function _gsFetchGvizOnce(sheetName, { useGid = false, timeoutMs = 20000 } = {}) {
             return new Promise((resolve, reject) => {
                 const cbName = 'gvizCb_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
                 const script = document.createElement('script');
@@ -4177,9 +4203,74 @@
                     reject(new Error(`Google Sheet (${sheetName}) load failed.`));
                 };
 
-                script.src = `https://docs.google.com/spreadsheets/d/${GSHEETS_SPREADSHEET_ID}/gviz/tq?sheet=${encodeURIComponent(sheetName)}&headers=1&tqx=responseHandler:${cbName}&t=${Date.now()}`;
+                const gid = GSHEETS_TAB_GIDS[sheetName];
+                const sheetSelector = (useGid && gid) ? `gid=${encodeURIComponent(gid)}` : `sheet=${encodeURIComponent(sheetName)}`;
+                script.src = `https://docs.google.com/spreadsheets/d/${GSHEETS_SPREADSHEET_ID}/gviz/tq?${sheetSelector}&headers=1&tqx=responseHandler:${cbName}&t=${Date.now()}`;
                 document.body.appendChild(script);
             });
+        }
+
+        async function _gsFetchViaAppsScript(sheetName, timeoutMs = 15000) {
+            const baseUrl = getGSheetsUrl();
+            if (!baseUrl) throw new Error('Missing Apps Script URL');
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+            try {
+                const url = `${baseUrl}?action=get&collection=${encodeURIComponent(sheetName)}&t=${Date.now()}`;
+                const res = await fetch(url, { cache: 'no-store', signal: controller ? controller.signal : undefined });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const json = await res.json();
+                if (!json || !json.ok || !Array.isArray(json.docs)) {
+                    throw new Error(json?.error || `Apps Script (${sheetName}) invalid response`);
+                }
+                return json.docs;
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+        }
+
+        function _gsFetchGvizRows(sheetName, timeoutMs = 20000) {
+            const cached = _gsReadMicroCache.get(sheetName);
+            if (cached && (Date.now() - cached.ts) < 2500) {
+                return Promise.resolve(cached.docs.map(d => ({ id: d.id, data: { ...d.data } })));
+            }
+            if (_gsInFlightReads.has(sheetName)) {
+                return _gsInFlightReads.get(sheetName);
+            }
+
+            const promise = (async () => {
+                await _gsWaitReadSlot();
+                let lastErr = null;
+                try {
+                    const docs = await _gsFetchGvizOnce(sheetName, { useGid: false, timeoutMs });
+                    _gsReadMicroCache.set(sheetName, { ts: Date.now(), docs });
+                    return docs;
+                } catch (err1) {
+                    lastErr = err1;
+                    // Retry after short backoff (prefer gid selector if known)
+                    await new Promise(r => setTimeout(r, 750));
+                    try {
+                        const docs2 = await _gsFetchGvizOnce(sheetName, { useGid: !!GSHEETS_TAB_GIDS[sheetName], timeoutMs });
+                        _gsReadMicroCache.set(sheetName, { ts: Date.now(), docs: docs2 });
+                        return docs2;
+                    } catch (err2) {
+                        lastErr = err2;
+                        // Fallback to Apps Script Web App GET when reachable
+                        try {
+                            const docs3 = await _gsFetchViaAppsScript(sheetName, Math.min(timeoutMs, 15000));
+                            _gsReadMicroCache.set(sheetName, { ts: Date.now(), docs: docs3 });
+                            return docs3;
+                        } catch (err3) {
+                            throw lastErr || err3;
+                        }
+                    }
+                }
+            })().finally(() => {
+                _gsInFlightReads.delete(sheetName);
+            });
+
+            _gsInFlightReads.set(sheetName, promise);
+            return promise;
         }
 
         function _gsFilterDocs(docs, field, op, value) {
@@ -4261,7 +4352,9 @@
 
         function _gsTriggerListenersFor(collections) {
             const colSet = new Set(Array.isArray(collections) ? collections : [collections]);
+            colSet.forEach(c => _gsReadMicroCache.delete(c));
             const runPoll = () => {
+                colSet.forEach(c => _gsReadMicroCache.delete(c));
                 _gsActiveListeners.forEach(entry => {
                     if (colSet.has(entry.collectionName)) {
                         entry.pollNow(true);
@@ -4370,6 +4463,7 @@
                     let stopped = false;
                     let lastSig = null;
                     let inFlight = false;
+                    let initRetryCount = 0;
 
                     const pollNow = async (force = false) => {
                         if (stopped || inFlight) return;
@@ -4377,6 +4471,7 @@
                         inFlight = true;
                         try {
                             const snap = await runGet();
+                            initRetryCount = 0;
                             const sig = JSON.stringify(snap.docs.map(d => [d.id, d.data()]));
                             if (force || sig !== lastSig) {
                                 lastSig = sig;
@@ -4384,6 +4479,10 @@
                             }
                         } catch (err) {
                             if (!stopped && typeof onError === 'function') onError(err);
+                            if (!stopped && lastSig === null && initRetryCount < 3) {
+                                initRetryCount++;
+                                setTimeout(() => { if (!stopped) pollNow(true); }, 4000);
+                            }
                         } finally {
                             inFlight = false;
                         }
@@ -4702,6 +4801,11 @@
                 !navigator.onLine;
         }
 
+        let epDispatchUnsubscribe = null;
+        let epStatusUnsubscribe = null;
+        let epDispatchMap = {};
+        let epStatusMap = {};
+
         function detachFirestoreListeners() {
             if (salesUnsubscribe) {
                 try { salesUnsubscribe(); } catch (e) { console.warn("salesUnsubscribe note:", e); }
@@ -4710,6 +4814,14 @@
             if (masterUnsubscribe) {
                 try { masterUnsubscribe(); } catch (e) { console.warn("masterUnsubscribe note:", e); }
                 masterUnsubscribe = null;
+            }
+            if (epDispatchUnsubscribe) {
+                try { epDispatchUnsubscribe(); } catch (e) { console.warn("epDispatchUnsubscribe note:", e); }
+                epDispatchUnsubscribe = null;
+            }
+            if (epStatusUnsubscribe) {
+                try { epStatusUnsubscribe(); } catch (e) { console.warn("epStatusUnsubscribe note:", e); }
+                epStatusUnsubscribe = null;
             }
         }
 
@@ -4855,6 +4967,40 @@
             });
         }
 
+        function attachBookingStatusListeners() {
+            if (connectionMode !== 'online') return;
+            if (!epDispatchUnsubscribe) {
+                epDispatchUnsubscribe = DISPATCH_COLLECTION.onSnapshot((snapshot) => {
+                    if (connectionMode !== 'online') return;
+                    const nextMap = {};
+                    snapshot.docs.forEach(doc => {
+                        const key = String(doc.id || '').trim().toUpperCase();
+                        if (key) nextMap[key] = doc.data();
+                    });
+                    epDispatchMap = nextMap;
+                    if (typeof updateTableDisplay === 'function') updateTableDisplay();
+                }, (error) => {
+                    console.warn("Export-Planning dispatch listener note:", error);
+                });
+            }
+            if (!epStatusUnsubscribe) {
+                epStatusUnsubscribe = STATUS_COLLECTION.onSnapshot((snapshot) => {
+                    if (connectionMode !== 'online') return;
+                    const nextStatus = {};
+                    snapshot.docs.forEach(doc => {
+                        const d = doc.data();
+                        if (d && d.statusText !== undefined) {
+                            nextStatus[String(doc.id || '').trim()] = String(d.statusText || '');
+                        }
+                    });
+                    epStatusMap = nextStatus;
+                    if (typeof updateTableDisplay === 'function') updateTableDisplay();
+                }, (error) => {
+                    console.warn("Export-Planning status listener note:", error);
+                });
+            }
+        }
+
         async function syncOfflineToOnline({ silent = false } = {}) {
             const totalPending = getPendingOfflineCount();
             if (totalPending === 0) return { syncedCount: 0, failed: false };
@@ -4976,6 +5122,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
                     attachSalesListener(currentLoadedSinceDate || getDaysAgoISO(30));
                     attachMasterListener();
+                    attachBookingStatusListeners();
                     updateConnectionModeUI();
                     rebuildMergedRecords();
                 } finally {
@@ -5435,10 +5582,13 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 ? (record.bookingNo || '').trim().replace(/[^A-Za-z0-9_-]/g, '_').toUpperCase()
                 : '__ALL__';
 
+            const nonSplitBooking = (record.bookingNo || '').trim().toUpperCase();
+
             if (!shouldSplitBookingsForCustomer(record.customerName)) {
                 return [applyTridentNishuConfirmState({
                     ...record,
                     location: formatLocationBookingLine(record),
+                    _extractedBookingNo: nonSplitBooking,
                     _isExpandedDisplayRow: true,
                     _splitOrder: 0
                 }, record, baseKey, record.remarks || record.remark || '')];
@@ -5449,6 +5599,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 return [applyTridentNishuConfirmState({
                     ...record,
                     location: formatLocationBookingLine(record),
+                    _extractedBookingNo: nonSplitBooking,
                     _isExpandedDisplayRow: true,
                     _splitOrder: 0
                 }, record, baseKey, '')];
@@ -5487,6 +5638,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 return [applyTridentNishuConfirmState({
                     ...record,
                     location: formatLocationBookingLine(record),
+                    _extractedBookingNo: nonSplitBooking,
                     _isExpandedDisplayRow: true,
                     _splitOrder: 0
                 }, record, baseKey, rem)];
@@ -5575,6 +5727,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 return applyTridentNishuConfirmState({
                     ...record,
                     location: locationDisplay,
+                    _extractedBookingNo: (booking || record.bookingNo || '').trim().toUpperCase(),
                     container20: b20 > 0 ? String(b20) : '',
                     container40: b40 > 0 ? String(b40) : '',
                     containerDbl20: bDbl > 0 ? String(bDbl) : '',
@@ -5748,6 +5901,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
                 attachSalesListener(currentLoadedSinceDate);
                 attachMasterListener();
+                attachBookingStatusListeners();
             } catch (err) {
                 console.error("Auth/Init Error:", err);
                 document.getElementById('loadingOverlay').style.display = 'none';
@@ -6152,6 +6306,56 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             return false;
         }
 
+        function isStatusTextSent(statusText) {
+            const val = String(statusText || '').replace(/🔴\s*/g, '').trim();
+            if (!val) return false;
+            const hasDispatchOrAllSent = /dispatch/i.test(val) || /all\s*sent/i.test(val);
+            if (!hasDispatchOrAllSent) return false;
+            return !/pending/i.test(val) || /\bpending\s*0\b/i.test(val);
+        }
+
+        function getBookingRequiredTotalMap() {
+            const totals = {};
+            const expandedAll = expandRecordsForDisplay(allRecords);
+            expandedAll.forEach(row => {
+                const bNo = String(row._extractedBookingNo || row.bookingNo || '').trim().toUpperCase();
+                if (!bNo || bNo === '-') return;
+                const units = (parseInt(row.container20) || 0) + (parseInt(row.container40) || 0) + (parseInt(row.containerDbl20) || 0);
+                totals[bNo] = (totals[bNo] || 0) + (units > 0 ? units : 1);
+            });
+            return totals;
+        }
+
+        function isRowDispatchedInBookingPlan(row, bookingTotalMap = null) {
+            if (!row) return false;
+            const bNo = String(row._extractedBookingNo || row.bookingNo || '').trim().toUpperCase();
+            if (!bNo || bNo === '-') return false;
+
+            // 1. Check status_remarks (bk_<BOOKING> or any row key ending with _<BOOKING>)
+            const bkKey = 'bk_' + bNo;
+            if (epStatusMap[bkKey] !== undefined && isStatusTextSent(epStatusMap[bkKey])) {
+                return true;
+            }
+            const suffix = '_' + bNo;
+            for (const [k, v] of Object.entries(epStatusMap)) {
+                if (k.toUpperCase().endsWith(suffix) && isStatusTextSent(v)) {
+                    return true;
+                }
+            }
+
+            // 2. Check dispatch_records container count vs required containers for this booking
+            const dRec = epDispatchMap[bNo];
+            if (dRec && Array.isArray(dRec.containers) && dRec.containers.length > 0) {
+                const rowUnits = (parseInt(row.container20) || 0) + (parseInt(row.container40) || 0) + (parseInt(row.containerDbl20) || 0);
+                const totalReq = (bookingTotalMap && bookingTotalMap[bNo]) ? bookingTotalMap[bNo] : (rowUnits > 0 ? rowUnits : 1);
+                if (dRec.containers.length >= totalReq) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         function getDateFilteredRecords(selectedDate = getSelectedViewDate()) {
             if (!selectedDate) return [];
             const candidateRaw = allRecords.filter(r => {
@@ -6163,8 +6367,11 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 }
                 return false;
             });
-            // Expand and filter at row level so split bookings confirmed to future dates show accurately
-            return expandRecordsForDisplay(candidateRaw).filter(row => matchesPlanningDateRow(row, selectedDate));
+            const bookingTotals = getBookingRequiredTotalMap();
+            // Expand, match date, and exclude bookings already dispatched/All Sent in Booking Plan
+            return expandRecordsForDisplay(candidateRaw).filter(row =>
+                matchesPlanningDateRow(row, selectedDate) && !isRowDispatchedInBookingPlan(row, bookingTotals)
+            );
         }
 
         function getActiveViewRecords(selectedDate = getSelectedViewDate()) {
@@ -7275,17 +7482,40 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
 // --- PLANNING EXPORT (ONLY TRIDENT DHAULA, SOCCER, JAWANDSONS) ---
         function getPlanningRecordsForDate(selectedDate = getSelectedViewDate()) {
-            const rawDateRecords = getDateFilteredRecords(selectedDate).filter(r => shouldSplitBookingsForCustomer(r.customerName));
-            return expandRecordsForDisplay(rawDateRecords);
+            if (!selectedDate) return [];
+            const bookingTotals = getBookingRequiredTotalMap();
+            const rawPlanningRecords = allRecords.filter(r => shouldSplitBookingsForCustomer(r.customerName));
+            return expandRecordsForDisplay(rawPlanningRecords).filter(row =>
+                row.stuffingDate === selectedDate && !isRowDispatchedInBookingPlan(row, bookingTotals)
+            );
+        }
+
+        function updatePlanningModalPreview() {
+            const dateInput = document.getElementById('planningExportDate');
+            const infoEl = document.getElementById('planningModalCountInfo');
+            if (!dateInput || !infoEl) return;
+            const targetDate = dateInput.value;
+            if (!targetDate) {
+                infoEl.style.color = '#dc2626';
+                infoEl.textContent = '⚠️ Please select a date.';
+                return;
+            }
+            const recs = getPlanningRecordsForDate(targetDate);
+            if (recs.length === 0) {
+                infoEl.style.color = '#dc2626';
+                infoEl.textContent = `⚠️ ${formatDateCompact(targetDate)} ke liye koi pending planning record nahi hai.`;
+            } else {
+                infoEl.style.color = '#0f766e';
+                infoEl.textContent = `✅ ${formatDateCompact(targetDate)}: ${recs.length} booking row(s) ready to download.`;
+            }
         }
 
         function openPlanningChoiceModal() {
-            const selectedDate = document.getElementById('viewDate').value;
-            const planningRecords = getPlanningRecordsForDate(selectedDate);
-            if (planningRecords.length === 0) {
-                alert("Is date par TRIDENT DHAULA, SOCCER, ya JAWANDSONS ka koi data nahi hai.");
-                return;
+            const dateInput = document.getElementById('planningExportDate');
+            if (dateInput) {
+                dateInput.value = getSelectedViewDate() || new Date().toISOString().split('T')[0];
             }
+            updatePlanningModalPreview();
             const modal = document.getElementById('planningChoiceModal');
             if (modal) modal.style.display = 'flex';
         }
@@ -7296,19 +7526,29 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
         }
 
         async function confirmPlanningChoice(choice) {
+            const targetDate = document.getElementById('planningExportDate')?.value || getSelectedViewDate();
+            if (!targetDate) {
+                alert("Kripya pehle date select karein.");
+                return;
+            }
+            const planningRecords = getPlanningRecordsForDate(targetDate);
+            if (planningRecords.length === 0) {
+                alert(`${formatDateCompact(targetDate)} par TRIDENT DHAULA, SOCCER, ya JAWANDSONS ka koi pending data nahi hai.`);
+                return;
+            }
             closePlanningChoiceModal();
             if (choice === 'excel') {
-                await downloadPlanningExcel();
+                await downloadPlanningExcel(targetDate);
             } else if (choice === 'image') {
-                await downloadPlanningImage();
+                await downloadPlanningImage(targetDate);
             }
         }
 
-        async function downloadPlanningExcel() {
-            const selectedDate = document.getElementById('viewDate').value;
+        async function downloadPlanningExcel(targetDate = null) {
+            const selectedDate = targetDate || document.getElementById('planningExportDate')?.value || document.getElementById('viewDate').value;
             const records = getPlanningRecordsForDate(selectedDate);
             if (records.length === 0) {
-                alert("Is date par TRIDENT DHAULA, SOCCER, ya JAWANDSONS ka koi data nahi hai.");
+                alert(`${formatDateCompact(selectedDate)} par TRIDENT DHAULA, SOCCER, ya JAWANDSONS ka koi pending data nahi hai.`);
                 return;
             }
 
@@ -7487,14 +7727,16 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             window.URL.revokeObjectURL(url);
         }
 
-        async function downloadPlanningImage() {
-            const selectedDate = document.getElementById('viewDate').value;
+        async function downloadPlanningImage(targetDate = null) {
+            const selectedDate = targetDate || document.getElementById('planningExportDate')?.value || document.getElementById('viewDate').value;
             const planningRecords = getPlanningRecordsForDate(selectedDate);
             if (planningRecords.length === 0) {
-                alert("Is date par TRIDENT DHAULA, SOCCER, ya JAWANDSONS ka koi data nahi hai.");
+                alert(`${formatDateCompact(selectedDate)} par TRIDENT DHAULA, SOCCER, ya JAWANDSONS ka koi pending data nahi hai.`);
                 return;
             }
 
+            const hiddenHeaderEl = document.getElementById('hiddenReportDateHeader');
+            if (hiddenHeaderEl) hiddenHeaderEl.textContent = `Date: ${formatDateCompact(selectedDate)}`;
             const { summaryHTML, dateSummaryHTML } = buildSummaryTablesHtml(planningRecords);
             document.getElementById('photoSummarySection').innerHTML = summaryHTML;
             document.getElementById('photoStuffingSummary').innerHTML = dateSummaryHTML;
