@@ -4314,36 +4314,55 @@
                 payload.id = _gsGenerateId();
             }
 
+            const bodyStr = JSON.stringify(payload);
+            const postWithTimeout = async (fetchOpts, timeoutMs = 30000) => {
+                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+                try {
+                    return await fetch(baseUrl + '?t=' + Date.now(), {
+                        ...fetchOpts,
+                        signal: controller ? controller.signal : undefined
+                    });
+                } finally {
+                    if (timer) clearTimeout(timer);
+                }
+            };
+
             if (window.location.protocol === 'file:') {
-                const bodyStr = JSON.stringify(payload);
-                await fetch(baseUrl + '?t=' + Date.now(), {
+                await postWithTimeout({
                     method: 'POST',
                     body: bodyStr,
                     mode: 'no-cors',
                     cache: 'no-store'
-                });
+                }, 30000);
                 return { ok: true, result: { id: payload.id || '' }, opaque: true };
             }
 
+            const startedAt = Date.now();
             try {
-                const res = await fetch(baseUrl + '?t=' + Date.now(), {
+                const res = await postWithTimeout({
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify(payload),
+                    body: bodyStr,
                     cache: 'no-store'
-                });
+                }, 30000);
                 if (!res.ok) throw new Error(`Google Sheets HTTP ${res.status}`);
                 const json = await res.json();
                 if (!json || !json.ok) throw new Error(json?.error || 'Google Sheets POST failed');
                 return json;
             } catch (err) {
-                if (err && err.name === 'TypeError') {
-                    await fetch(baseUrl + '?t=' + Date.now(), {
+                if (err && err.name === 'AbortError') {
+                    throw new Error('Google Sheets write timeout (server busy, retry karein)');
+                }
+                const elapsed = Date.now() - startedAt;
+                // Only fall back to opaque no-cors on fast CORS/redirect block (< 3.5s), never after a slow request
+                if (err && err.name === 'TypeError' && elapsed < 3500) {
+                    await postWithTimeout({
                         method: 'POST',
-                        body: JSON.stringify(payload),
+                        body: bodyStr,
                         mode: 'no-cors',
                         cache: 'no-store'
-                    });
+                    }, 30000);
                     return { ok: true, result: { id: payload.id || '' }, opaque: true };
                 }
                 throw err;
@@ -4739,6 +4758,12 @@
 
             allRecords = merged;
             updateTableDisplay();
+            if (typeof TridentInvoiceApp !== 'undefined' && TridentInvoiceApp.loadAllData) {
+                const tiElBox = document.getElementById('tridentInvoiceContainer');
+                if (tiElBox && tiElBox.style.display === 'block') {
+                    TridentInvoiceApp.loadAllData();
+                }
+            }
         }
 
         function updateConnectionModeUI(customStatusText = null, isWarning = false) {
@@ -4797,6 +4822,7 @@
                 msg.includes('quota') ||
                 msg.includes('resource-exhausted') ||
                 msg.includes('timed out') ||
+                msg.includes('timeout') ||
                 msg.includes('unavailable') ||
                 !navigator.onLine;
         }
@@ -6955,6 +6981,8 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
         document.getElementById('salesEntryForm').addEventListener('submit', async function (event) {
             event.preventDefault();
             const form = event.target;
+            const saveBtnCheck = document.getElementById('saveEntryBtn');
+            if (saveBtnCheck && saveBtnCheck.disabled) return;
             const editId = document.getElementById('editId').value; 
             
             document.querySelectorAll('#salesEntryForm .highlight-error').forEach(el => el.classList.remove('highlight-error'));
@@ -7037,7 +7065,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
             try {
                 if (editId && editId.startsWith('offline_')) {
-                    const addedRef = await withTimeout(SALES_COLLECTION.add(firestoreData), 20000, 'Google Sheets write timeout');
+                    const addedRef = await withTimeout(SALES_COLLECTION.add(firestoreData), 35000, 'Google Sheets write timeout');
                     offlineNewRecords = offlineNewRecords.filter(item => item.tempId !== editId);
                     saveOfflineQueue();
                     const newRow = { ...plainFormData, id: addedRef.id, timestamp: new Date().toISOString() };
@@ -7045,7 +7073,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                     saveCachedOnlineRecords();
                     rebuildMergedRecords();
                 } else if (editId) {
-                    await withTimeout(SALES_COLLECTION.doc(editId).update(firestoreData), 20000, 'Google Sheets update timeout');
+                    await withTimeout(SALES_COLLECTION.doc(editId).update(firestoreData), 35000, 'Google Sheets update timeout');
                     const idx = onlineRecords.findIndex(r => r.id === editId);
                     if (idx > -1) {
                         onlineRecords[idx] = { ...onlineRecords[idx], ...plainFormData, id: editId, timestamp: new Date().toISOString() };
@@ -7053,7 +7081,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                         rebuildMergedRecords();
                     }
                 } else {
-                    const addedRef = await withTimeout(SALES_COLLECTION.add(firestoreData), 20000, 'Google Sheets write timeout');
+                    const addedRef = await withTimeout(SALES_COLLECTION.add(firestoreData), 35000, 'Google Sheets write timeout');
                     const newRow = { ...plainFormData, id: addedRef.id, timestamp: new Date().toISOString() };
                     onlineRecords = [...onlineRecords.filter(r => r.id !== addedRef.id), newRow];
                     saveCachedOnlineRecords();
@@ -7061,7 +7089,11 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 }
                 
                 // AUTO-LEARN MASTER DATA (Skipped automatically if already identical)
-                await updateMasterData(custName, locName, spName);
+                try {
+                    await updateMasterData(custName, locName, spName);
+                } catch (mErr) {
+                    console.warn("Master auto-learn skipped:", mErr);
+                }
 
                 resetForm();
             } catch (e) {
@@ -7229,7 +7261,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             }
 
             try {
-                await withTimeout(SALES_COLLECTION.doc(docId).delete(), 20000, 'Google Sheets delete timeout');
+                await withTimeout(SALES_COLLECTION.doc(docId).delete(), 35000, 'Google Sheets delete timeout');
                 onlineRecords = onlineRecords.filter(r => r.id !== docId);
                 saveCachedOnlineRecords();
                 rebuildMergedRecords();
@@ -8435,6 +8467,7 @@ async function downloadReportAsPDF() {
 // =========================================================================
 window.TridentInvoiceApp = (() => {
     const STORAGE_KEY = 'invoiceDataRecords';
+    const DELETED_SHEET_KEY = 'ti_deletedSheetBookings';
     let tiAllRecords = [];
     let tiInitialized = false;
 
@@ -8900,6 +8933,12 @@ window.TridentInvoiceApp = (() => {
         if (existingIndex > -1) records[existingIndex] = newData;
         else records.push(newData);
 
+        try {
+            const deletedList = JSON.parse(localStorage.getItem(DELETED_SHEET_KEY) || '[]')
+                .filter(b => String(b || '').toUpperCase() !== String(newData.bookingNo || '').toUpperCase());
+            localStorage.setItem(DELETED_SHEET_KEY, JSON.stringify(deletedList));
+        } catch (e) {}
+
         localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
         loadAllData();
 
@@ -8945,8 +8984,176 @@ window.TridentInvoiceApp = (() => {
         }
     }
 
+    function normalizeTiLocationName(locRaw) {
+        const u = String(locRaw || '').trim().toUpperCase();
+        if (!u) return '';
+        if (u.includes('DHAULA')) return 'TRIDENT DHAULA';
+        if (u.includes('SANGHERA')) return 'TRIDENT SANGHERA';
+        if (u.includes('LOTUS')) return 'TRIDENT LOTUS';
+        if (u.includes('JAWANDSON')) return 'JAWANDSONS , CHD ROAD';
+        if (u.includes('SOCCER')) return 'SOCCER INTERNATIONAL PVT. LTD. JALALDHAR';
+        return u;
+    }
+
+    function parseSheetDocToInvoiceRecords(docData) {
+        if (!docData) return [];
+        const sp = String(docData.salesPerson || '').trim().toUpperCase();
+        const custUpper = String(docData.customerName || '').trim().toUpperCase();
+        const locUpper = String(docData.location || '').trim().toUpperCase();
+        const isTridentCustomer = custUpper.includes('TRIDENT') || custUpper.includes('JAWANDSON') || custUpper.includes('SOCCER') ||
+            locUpper.includes('DHAULA') || locUpper.includes('SANGHERA') || locUpper.includes('LOTUS') || locUpper.includes('JAWANDSON') || locUpper.includes('SOCCER');
+        if (!isTridentCustomer) return [];
+        if (sp && sp !== 'KUNAL SAHI') return [];
+
+        const entryDate = String(docData.entryDate || '');
+        const stuffingDate = String(docData.stuffingDate || 'Not Confirm');
+        const todayISO = getTodayDate();
+        if (entryDate !== todayISO) {
+            return [];
+        }
+
+        const normLoc = normalizeTiLocationName(custUpper || locUpper);
+        const defaults = LOCATION_DEFAULTS[normLoc] || {};
+        const savedAt = docData.timestamp && typeof docData.timestamp === 'string'
+            ? docData.timestamp
+            : (entryDate ? `${entryDate}T00:00:00.000Z` : '');
+        const remarksStr = String(docData.remarks || docData.remark || '').trim();
+        const tupleMatches = [...remarksStr.matchAll(/\(([^)]+)\)/g)];
+        const out = [];
+
+        tupleMatches.forEach(m => {
+            const parts = m[1].split(',').map(p => p.trim()).filter((_, idx) => idx < 4);
+            if (!parts.length) return;
+            const bNo = (parts[0] || '').toUpperCase();
+            if (!bNo || bNo === '-' || /^\d+[xX*]\d+$/.test(bNo)) return;
+            let sLine = '';
+            let cnt = '';
+            let party = '';
+            for (let i = 1; i < parts.length; i++) {
+                const p = parts[i];
+                if (/^\d+\s*[xX*]\s*(20|40)/i.test(p)) {
+                    cnt = p.replace(/\s+/g, '');
+                } else if (!sLine && !/^(NISHU|NIKHLESH|NIKHILESH|SHUBHAM|APL)/i.test(p)) {
+                    sLine = p.toUpperCase();
+                } else {
+                    party = party ? `${party}, ${p}` : p;
+                }
+            }
+            if (!sLine) sLine = getShippingLineFromBookingNo(bNo);
+            if (!cnt) {
+                const c20 = parseInt(docData.container20) || 0;
+                const c40 = parseInt(docData.container40) || 0;
+                cnt = containerCountsToText({ c20, c40 }) || '1x40';
+            }
+            out.push({
+                savedAt,
+                saveDate: entryDate,
+                bookingNo: bNo,
+                invoiceDate: entryDate || todayISO,
+                containers: cnt,
+                shippingLine: sLine,
+                finalDestination: '-',
+                location: normLoc,
+                invoiceNo: '',
+                initialCarriage: 'Prepaid',
+                portOfDischarge: 'MUNDRA',
+                countryOfOrigin: 'INDIA',
+                packages: '500',
+                cartonNos: 'EXP983',
+                stuffingDate: stuffingDate || 'Not Confirm',
+                stuffingDateEntries: [{ date: stuffingDate === 'Not Confirm' ? '' : stuffingDate, containers: cnt }],
+                grossWeight: '0',
+                bookingParty: party || defaults.bookingParty || '',
+                commodity: defaults.commodity || '',
+                mailStatus: 'No',
+                entryDate: entryDate,
+                fromGoogleSheet: true
+            });
+        });
+
+        if (out.length === 0 && docData.bookingNo) {
+            const bNo = String(docData.bookingNo).trim().toUpperCase();
+            const c20 = parseInt(docData.container20) || 0;
+            const c40 = parseInt(docData.container40) || 0;
+            const cnt = containerCountsToText({ c20, c40 }) || '1x40';
+            out.push({
+                savedAt,
+                saveDate: entryDate,
+                bookingNo: bNo,
+                invoiceDate: entryDate || todayISO,
+                containers: cnt,
+                shippingLine: String(docData.shippingLine || getShippingLineFromBookingNo(bNo) || '').toUpperCase(),
+                finalDestination: '-',
+                location: normLoc,
+                invoiceNo: '',
+                initialCarriage: 'Prepaid',
+                portOfDischarge: 'MUNDRA',
+                countryOfOrigin: 'INDIA',
+                packages: '500',
+                cartonNos: 'EXP983',
+                stuffingDate: stuffingDate || 'Not Confirm',
+                stuffingDateEntries: [{ date: stuffingDate === 'Not Confirm' ? '' : stuffingDate, containers: cnt }],
+                grossWeight: '0',
+                bookingParty: defaults.bookingParty || '',
+                commodity: defaults.commodity || '',
+                mailStatus: 'No',
+                entryDate: entryDate,
+                fromGoogleSheet: true
+            });
+        }
+
+        return out;
+    }
+
+    function getTodaySheetRecordsFromPlanning() {
+        const sourceList = (typeof allRecords !== 'undefined' && Array.isArray(allRecords)) ? allRecords : [];
+        const mergedByBooking = new Map();
+        sourceList.forEach(doc => {
+            const items = parseSheetDocToInvoiceRecords(doc);
+            items.forEach(item => {
+                const key = String(item.bookingNo || '').toUpperCase();
+                if (!key) return;
+                if (!mergedByBooking.has(key)) {
+                    mergedByBooking.set(key, item);
+                } else {
+                    const prev = mergedByBooking.get(key);
+                    prev.stuffingDateEntries = [...(prev.stuffingDateEntries || []), ...(item.stuffingDateEntries || [])];
+                    const prevCounts = parseContainerCounts(prev.containers);
+                    const addCounts = parseContainerCounts(item.containers);
+                    const combined = containerCountsToText({ c20: prevCounts.c20 + addCounts.c20, c40: prevCounts.c40 + addCounts.c40 });
+                    if (combined) prev.containers = combined;
+                }
+            });
+        });
+        return Array.from(mergedByBooking.values());
+    }
+
     function loadAllData() {
-        tiAllRecords = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        const todayISO = getTodayDate();
+        const localRecords = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        let deletedBookings = [];
+        try {
+            deletedBookings = JSON.parse(localStorage.getItem(DELETED_SHEET_KEY) || '[]');
+        } catch (e) {}
+        const deletedSet = new Set(deletedBookings.map(b => String(b || '').toUpperCase()));
+        const localMap = new Map();
+        const combined = [];
+
+        localRecords.forEach(r => {
+            if (!r || !r.bookingNo) return;
+            const recDate = String(r.entryDate || r.saveDate || '');
+            if (recDate !== todayISO) return;
+            localMap.set(String(r.bookingNo).toUpperCase(), r);
+            combined.push(r);
+        });
+
+        getTodaySheetRecordsFromPlanning().forEach(sr => {
+            const key = String(sr.bookingNo || '').toUpperCase();
+            if (!key || localMap.has(key) || deletedSet.has(key)) return;
+            combined.push(sr);
+        });
+
+        tiAllRecords = combined;
         tiAllRecords.sort((a, b) => {
             const aTime = a.savedAt ? new Date(a.savedAt).getTime() : 0;
             const bTime = b.savedAt ? new Date(b.savedAt).getTime() : 0;
@@ -9040,6 +9247,12 @@ window.TridentInvoiceApp = (() => {
             let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
             records = records.filter(r => r.bookingNo !== bookingNo);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            try {
+                const deletedList = JSON.parse(localStorage.getItem(DELETED_SHEET_KEY) || '[]');
+                const key = String(bookingNo || '').toUpperCase();
+                if (key && !deletedList.includes(key)) deletedList.push(key);
+                localStorage.setItem(DELETED_SHEET_KEY, JSON.stringify(deletedList));
+            } catch (e) {}
             alert("Record deleted successfully! 🗑️");
             loadAllData();
         }
@@ -9048,13 +9261,17 @@ window.TridentInvoiceApp = (() => {
     function deleteAllData() {
         if (confirm("WARNING: This will permanently delete ALL saved invoice data from your browser's local storage. Are you sure?")) {
             localStorage.removeItem(STORAGE_KEY);
+            try {
+                const allKeys = tiAllRecords.map(r => String(r.bookingNo || '').toUpperCase()).filter(Boolean);
+                localStorage.setItem(DELETED_SHEET_KEY, JSON.stringify(Array.from(new Set(allKeys))));
+            } catch (e) {}
             alert("🗑️ All saved data has been successfully deleted.");
             loadAllData();
         }
     }
 
     function downloadData() {
-        const records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        const records = tiAllRecords.length > 0 ? tiAllRecords : JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
         if (records.length === 0) {
             alert("No data available to download.");
             return;
