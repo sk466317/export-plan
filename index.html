@@ -3920,8 +3920,15 @@
             <div id="confirmStuffingDateMeta" style="font-size:0.82rem; color:#475569; background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:8px; margin-bottom:12px;"></div>
             <input type="hidden" id="confirmTargetDocId" value="">
             <input type="hidden" id="confirmTargetBookingKey" value="">
-            <label for="confirmStuffingDateInput" style="display:block; margin-bottom:5px; font-weight:bold; color:#1e293b;">Select Date:</label>
-            <input type="date" id="confirmStuffingDateInput" style="width:100%; padding:8px; border:2px solid #007bff; border-radius:5px; font-size:0.95rem; font-weight:bold; box-sizing:border-box;">
+            <label for="confirmStuffingStatusSelect" style="display:block; margin-bottom:5px; font-weight:bold; color:#1e293b;">Select Status:</label>
+            <select id="confirmStuffingStatusSelect" onchange="toggleConfirmDatePickerVisibility()" style="width:100%; padding:8px; border:2px solid #007bff; border-radius:5px; font-size:0.95rem; font-weight:bold; box-sizing:border-box; margin-bottom:10px; background:#fff;">
+                <option value="CONFIRMED">Confirmed Date</option>
+                <option value="NOT_CONFIRM">Not Confirm</option>
+            </select>
+            <div id="confirmStuffingDateInputWrap">
+                <label for="confirmStuffingDateInput" style="display:block; margin-bottom:5px; font-weight:bold; color:#1e293b;">Select Date:</label>
+                <input type="date" id="confirmStuffingDateInput" style="width:100%; padding:8px; border:2px solid #007bff; border-radius:5px; font-size:0.95rem; font-weight:bold; box-sizing:border-box;">
+            </div>
             <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
                 <button type="button" onclick="saveConfirmedStuffingDate()" style="background:#16a34a; color:#fff; border:none; border-radius:5px; padding:8px 18px; font-size:0.9rem; font-weight:bold; cursor:pointer;">Save</button>
                 <button type="button" onclick="closeConfirmStuffingDateModal()" style="background:#64748b; color:#fff; border:none; border-radius:5px; padding:8px 16px; font-size:0.9rem; font-weight:bold; cursor:pointer;">Cancel</button>
@@ -5581,15 +5588,15 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
         }
 
         function applyTridentNishuConfirmState(rowObj, record, bookingKey, effectiveRemarks) {
-            if (!isTridentNishuRow(rowObj.customerName, effectiveRemarks)) {
+            const confirmedDate = getConfirmedDateForBooking(record, bookingKey);
+            if (confirmedDate === 'NOT_CONFIRM') {
                 return {
                     ...rowObj,
                     _bookingConfirmKey: bookingKey,
-                    _isNotConfirm: false,
+                    _isNotConfirm: true,
                     _isNishuConfirmed: false
                 };
             }
-            const confirmedDate = getConfirmedDateForBooking(record, bookingKey);
             if (confirmedDate) {
                 return {
                     ...rowObj,
@@ -5597,6 +5604,14 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                     _bookingConfirmKey: bookingKey,
                     _isNotConfirm: false,
                     _isNishuConfirmed: true
+                };
+            }
+            if (!isTridentNishuRow(rowObj.customerName, effectiveRemarks)) {
+                return {
+                    ...rowObj,
+                    _bookingConfirmKey: bookingKey,
+                    _isNotConfirm: false,
+                    _isNishuConfirmed: false
                 };
             }
             return {
@@ -6424,7 +6439,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 if (matchesPlanningDateRow(r, selectedDate)) return true;
                 if (r.confirmedStuffingDates && typeof r.confirmedStuffingDates === 'object') {
                     return Object.values(r.confirmedStuffingDates).some(d =>
-                        d > selectedDate || (d === selectedDate)
+                        d === 'NOT_CONFIRM' || d > selectedDate || (d === selectedDate)
                     );
                 }
                 if (isTridentNishuRow(r.customerName, r.remarks || r.remark || '')) {
@@ -6906,11 +6921,12 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                         } else {
                             dateCell.innerHTML = `<span style="color:#dc2626; font-weight:bold;">Not Confirm</span>`;
                         }
-                    } else if (isReportTable && record._isNishuConfirmed) {
+                    } else if (isReportTable) {
                         const confSpan = document.createElement('span');
                         confSpan.textContent = formatDateForDisplay(record.stuffingDate);
                         confSpan.style.cursor = 'pointer';
-                        confSpan.title = 'Confirmed Date (Click to change)';
+                        confSpan.style.textDecoration = 'underline dotted';
+                        confSpan.title = 'Click to change Stuffing Date or mark Not Confirm';
                         confSpan.onclick = () => openConfirmStuffingDateModal(record);
                         dateCell.appendChild(confSpan);
                     } else {
@@ -7186,12 +7202,20 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        function toggleConfirmDatePickerVisibility() {
+            const statusSelect = document.getElementById('confirmStuffingStatusSelect');
+            const wrap = document.getElementById('confirmStuffingDateInputWrap');
+            if (!statusSelect || !wrap) return;
+            wrap.style.display = (statusSelect.value === 'NOT_CONFIRM') ? 'none' : 'block';
+        }
+
         function openConfirmStuffingDateModal(record) {
             if (!record) return;
             const docId = record.id;
             const bookingKey = record._bookingConfirmKey || '__ALL__';
             const modal = document.getElementById('confirmStuffingDateModal');
             const meta = document.getElementById('confirmStuffingDateMeta');
+            const statusSelect = document.getElementById('confirmStuffingStatusSelect');
             const dateInput = document.getElementById('confirmStuffingDateInput');
             document.getElementById('confirmTargetDocId').value = docId;
             document.getElementById('confirmTargetBookingKey').value = bookingKey;
@@ -7199,10 +7223,15 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             if (meta) {
                 meta.innerHTML = `<strong>Customer:</strong> ${record.customerName || '-'}<br><strong>Booking / Line:</strong> ${record.location || '-'}<br><strong>Remarks:</strong> ${record.remarks || '-'}`;
             }
+            if (statusSelect) {
+                statusSelect.value = 'CONFIRMED';
+            }
             if (dateInput) {
                 const todayISO = new Date().toISOString().split('T')[0];
-                dateInput.value = record.stuffingDate || todayISO;
+                const recDate = /^\d{4}-\d{2}-\d{2}$/.test(String(record.stuffingDate || '').trim()) ? record.stuffingDate : todayISO;
+                dateInput.value = recDate;
             }
+            toggleConfirmDatePickerVisibility();
             if (modal) modal.style.display = 'flex';
         }
 
@@ -7214,12 +7243,14 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
         async function saveConfirmedStuffingDate() {
             const docId = document.getElementById('confirmTargetDocId').value;
             const bookingKey = document.getElementById('confirmTargetBookingKey').value || '__ALL__';
+            const statusChoice = document.getElementById('confirmStuffingStatusSelect')?.value || 'CONFIRMED';
             const newDate = document.getElementById('confirmStuffingDateInput').value;
 
-            if (!newDate) {
+            if (statusChoice !== 'NOT_CONFIRM' && !newDate) {
                 alert("Please select Confirm Stuffing Date.");
                 return;
             }
+            const valueToSave = (statusChoice === 'NOT_CONFIRM') ? 'NOT_CONFIRM' : newDate;
 
             const baseRecord = allRecords.find(r => r.id === docId);
             if (!baseRecord) {
@@ -7229,7 +7260,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
             const updatedConfirmedMap = {
                 ...(baseRecord.confirmedStuffingDates && typeof baseRecord.confirmedStuffingDates === 'object' ? baseRecord.confirmedStuffingDates : {}),
-                [bookingKey]: newDate
+                [bookingKey]: valueToSave
             };
 
             const buildPlainFromRecord = (rec) => ({
@@ -7260,14 +7291,24 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                         confirmedStuffingDates: updatedConfirmedMap,
                         timestamp: firebase.firestore.FieldValue.serverTimestamp()
                     }),
-                    8000,
-                    'Firebase update timeout / Quota exceeded'
+                    35000,
+                    'Google Sheets update timeout'
                 );
+                const idx = onlineRecords.findIndex(r => r.id === docId);
+                if (idx > -1) {
+                    onlineRecords[idx] = {
+                        ...onlineRecords[idx],
+                        confirmedStuffingDates: updatedConfirmedMap,
+                        timestamp: new Date().toISOString()
+                    };
+                    saveCachedOnlineRecords();
+                    rebuildMergedRecords();
+                }
                 closeConfirmStuffingDateModal();
             } catch (e) {
                 console.error("Confirm stuffing date error:", e);
                 if (isQuotaOrNetworkError(e)) {
-                    const saveOffline = confirm("⚠️ Firebase Quota Exceeded (ya network issue)! Kya aap Confirm Stuffing Date ko OFFLINE save karna chahte hain?");
+                    const saveOffline = confirm("⚠️ Firebase Quota Exceeded (ya network issue)! Kya aap Stuffing Date status ko OFFLINE save karna chahte hain?");
                     if (saveOffline) {
                         await setConnectionMode('offline', { skipSync: true });
                         saveRecordLocally(docId, buildPlainFromRecord(baseRecord));
