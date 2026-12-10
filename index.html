@@ -6339,11 +6339,24 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             updateTableDisplay();
         }
 
+        function isNotConfirmRow(row) {
+            if (!row) return false;
+            return !!row._isNotConfirm || String(row.stuffingDate || '').trim().toUpperCase() === 'NOT CONFIRM';
+        }
+
         function matchesPlanningDateRow(row, selectedDate) {
             if (!selectedDate) return false;
             if (row.stuffingDate > selectedDate) return true;
             if (row.stuffingDate === selectedDate) {
-                return row.entryDate === selectedDate || !!row._isNishuConfirmed;
+                if (row.entryDate === selectedDate || !!row._isNishuConfirmed) return true;
+            }
+            if (isNotConfirmRow(row)) {
+                const dates = [row.entryDate, row.stuffingDate]
+                    .map(d => String(d || '').trim())
+                    .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+                    .sort();
+                const minDate = dates[0] || '';
+                return !minDate || selectedDate >= minDate;
             }
             return false;
         }
@@ -6406,6 +6419,9 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                     return Object.values(r.confirmedStuffingDates).some(d =>
                         d > selectedDate || (d === selectedDate)
                     );
+                }
+                if (isTridentNishuRow(r.customerName, r.remarks || r.remark || '')) {
+                    return true;
                 }
                 return false;
             });
