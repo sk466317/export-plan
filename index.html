@@ -303,7 +303,7 @@
         /* DATE FILTER STYLING */
         .date-filter-container {
             background-color: #e3f2fd;
-            padding: 10px;
+            padding: 8px 12px;
             border-radius: 5px;
             margin-bottom: 15px;
             text-align: center;
@@ -311,7 +311,8 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 15px;
+            gap: 24px;
+            flex-wrap: wrap;
         }
         .date-filter-legend {
             display: flex;
@@ -337,15 +338,17 @@
         }
         .date-filter-container label {
             margin: 0;
-            font-size: 1.1rem;
+            font-size: 0.9rem;
             color: #0056b3;
-            font-weight: 800;
+            font-weight: 600;
+            white-space: nowrap;
         }
         .date-filter-container input[type="date"] {
             width: auto;
-            padding: 8px 12px;
+            padding: 6px 10px;
             border: 2px solid #0056b3;
-            font-size: 1rem;
+            border-radius: 4px;
+            font-size: 0.9rem;
             background: #fff;
             cursor: pointer;
         }
@@ -3010,18 +3013,15 @@
                 
                 <!-- DATE FILTER Linked to Entry Date -->
                 <div class="date-filter-container">
-                    <div class="date-filter-legend">
-                        <span class="date-filter-legend-item"><span class="date-filter-dot" style="color:#1f6fff;">●</span>Blue : Today Stuffing</span>
-                        <span class="date-filter-legend-item"><span class="date-filter-dot" style="color:#58b22f;">●</span>Green : Tommrow's Stuffing</span>
-                        <span class="date-filter-legend-item"><span class="date-filter-dot" style="color:#ff1f1f;">●</span>Red : Advance Planning</span>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:nowrap;">
+                        <label for="customerFilterInput">🔍 Customer Filter:</label>
+                        <input type="text" id="customerFilterInput" placeholder="Type Customer Name..." oninput="updateTableDisplay()" style="width:200px; padding:6px 10px; border:2px solid #0056b3; border-radius:4px; font-size:0.9rem; text-transform:uppercase;">
+                        <button type="button" id="clearCustomerFilterBtn" onclick="clearCustomerFilter()" style="display:none; background:#dc3545; color:#fff; border:none; border-radius:4px; padding:6px 10px; font-size:0.8rem; font-weight:bold; cursor:pointer;" title="Clear Customer Filter">✕</button>
                     </div>
-                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                        <label for="customerFilterInput" style="font-size:0.95rem;">🔍 Customer Filter:</label>
-                        <input type="text" id="customerFilterInput" placeholder="Type Customer Name..." oninput="updateTableDisplay()" style="width:190px; padding:7px 10px; border:2px solid #0056b3; font-size:0.9rem; text-transform:uppercase;">
-                        <button type="button" id="clearCustomerFilterBtn" onclick="clearCustomerFilter()" style="display:none; background:#dc3545; color:#fff; border:none; border-radius:4px; padding:7px 10px; font-size:0.8rem; font-weight:bold; cursor:pointer;" title="Clear Customer Filter">✕</button>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:nowrap;">
+                        <label for="viewDate">📅 See Old Dated Plannings ->:</label>
+                        <input type="date" id="viewDate" onchange="updateTableDisplay()">
                     </div>
-                    <label for="viewDate">📅 See Old Dated Plannings ->:</label>
-                    <input type="date" id="viewDate" onchange="updateTableDisplay()">
                 </div>
                 
                 <div id="reportTableContainer">
@@ -5485,22 +5485,29 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             return `${dd}/${mm}/${yyyy}`;
         }
 
-        function getStuffingDateDot(stuffingDate, baseDate) {
+        function getStuffingDateDot(recordOrDate, baseDate) {
+            const isObj = recordOrDate && typeof recordOrDate === 'object';
+            if (isObj && isNotConfirmRow(recordOrDate)) {
+                return { color: '#dc2626', symbol: '❌' };
+            }
+            const stuffingDate = isObj ? recordOrDate.stuffingDate : recordOrDate;
+            if (String(stuffingDate || '').trim().toUpperCase() === 'NOT CONFIRM') {
+                return { color: '#dc2626', symbol: '❌' };
+            }
             const stuffing = parseIsoDateLocal(stuffingDate);
             const base = parseIsoDateLocal(baseDate);
             if (!stuffing || !base) return null;
             const dayDiff = Math.round((stuffing.getTime() - base.getTime()) / 86400000);
-            if (dayDiff === 0) return { color: '#1f6fff', symbol: '●' };
-            if (dayDiff === 1) return { color: '#58b22f', symbol: '●' };
-            if (dayDiff >= 2) return { color: '#ff1f1f', symbol: '●' };
+            if (dayDiff === 0 || dayDiff === 1) return { color: '#16a34a', symbol: '✅' };
+            if (dayDiff >= 2) return { color: '#16a34a', symbol: '🔰' };
             return null;
         }
 
         function getCustomerNameHtml(record, baseDate) {
-            const dot = getStuffingDateDot(record.stuffingDate, baseDate);
+            const dot = getStuffingDateDot(record, baseDate);
             const customerName = record.customerName || '-';
             if (!dot) return `<span style="font-weight:400; font-size:1em; white-space:nowrap;">${customerName}</span>`;
-            return `<span style="font-weight:400; font-size:1em; white-space:nowrap;"><span style="color:${dot.color}; font-size:1.55em; line-height:1; vertical-align:middle; display:inline-block;">${dot.symbol}</span> ${customerName}</span>`;
+            return `<span style="font-weight:400; font-size:1em; white-space:nowrap;"><span style="color:${dot.color}; font-size:0.95em; line-height:1; vertical-align:middle; display:inline-block;">${dot.symbol}</span> ${customerName}</span>`;
         }
 
         function getSelectedViewDate() {
