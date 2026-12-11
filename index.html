@@ -5497,6 +5497,9 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             if (isObj && isNotConfirmRow(recordOrDate)) {
                 return { color: '#dc2626', symbol: '❌' };
             }
+            if (isObj && recordOrDate._isPendingDispatch) {
+                return { color: '#ea580c', symbol: '🔥' };
+            }
             const stuffingDate = isObj ? recordOrDate.stuffingDate : recordOrDate;
             if (String(stuffingDate || '').trim().toUpperCase() === 'NOT CONFIRM') {
                 return { color: '#dc2626', symbol: '❌' };
@@ -5513,8 +5516,11 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
         function getCustomerNameHtml(record, baseDate) {
             const dot = getStuffingDateDot(record, baseDate);
             const customerName = record.customerName || '-';
-            if (!dot) return `<span style="font-weight:400; font-size:1em; white-space:nowrap;">${customerName}</span>`;
-            return `<span style="font-weight:400; font-size:1em; white-space:nowrap;"><span style="color:${dot.color}; font-size:0.95em; line-height:1; vertical-align:middle; display:inline-block;">${dot.symbol}</span> ${customerName}</span>`;
+            const nameHtml = record && record._isPendingDispatch
+                ? `<span style="color:#dc2626; font-weight:bold; text-decoration:underline;">${customerName}</span>`
+                : customerName;
+            if (!dot) return `<span style="font-weight:400; font-size:1em; white-space:nowrap;">${nameHtml}</span>`;
+            return `<span style="font-weight:400; font-size:1em; white-space:nowrap;"><span style="color:${dot.color}; font-size:0.95em; line-height:1; vertical-align:middle; display:inline-block;">${dot.symbol}</span> ${nameHtml}</span>`;
         }
 
         function getSelectedViewDate() {
@@ -6366,6 +6372,38 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
             return !!row._isNotConfirm || String(row.stuffingDate || '').trim().toUpperCase() === 'NOT CONFIRM';
         }
 
+        function hasValidBookingNoForPending(row) {
+            if (!row) return false;
+            const bNo = String(row._extractedBookingNo || row.bookingNo || '').trim().toUpperCase();
+            return !!(bNo && bNo !== '-');
+        }
+
+        function isConfirmedPendingRow(row, selectedDate) {
+            if (!row || !selectedDate) return false;
+            if (!shouldSplitBookingsForCustomer(row.customerName)) return false;
+            if (isNotConfirmRow(row)) return false;
+            const sDate = String(row.stuffingDate || '').trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(sDate)) return false;
+            if (sDate > selectedDate) return false;
+            const eDate = String(row.entryDate || '').trim();
+            if (sDate < selectedDate) return true;
+            return !!(eDate && eDate < selectedDate);
+        }
+
+        function escapeHtmlSimple(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function getDisplayRemarksHtml(record) {
+            if (!record) return '-';
+            const base = String(record.remarks || record.remark || '').trim();
+            if (!record._isPendingDispatch) return escapeHtmlSimple(base) || '-';
+            const pendingNoteHtml = '<span style="color:#dc2626; font-weight:bold;">(Details not Recived from HCPL)</span>';
+            if (!base || base === '-') return pendingNoteHtml;
+            if (base.toUpperCase().includes('DETAILS NOT RECIVED FROM HCPL')) return escapeHtmlSimple(base);
+            return `${escapeHtmlSimple(base)} ${pendingNoteHtml}`;
+        }
+
         function matchesPlanningDateRow(row, selectedDate) {
             if (!selectedDate) return false;
             if (row.stuffingDate > selectedDate) return true;
@@ -6439,19 +6477,30 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                 if (matchesPlanningDateRow(r, selectedDate)) return true;
                 if (r.confirmedStuffingDates && typeof r.confirmedStuffingDates === 'object') {
                     return Object.values(r.confirmedStuffingDates).some(d =>
-                        d === 'NOT_CONFIRM' || d > selectedDate || (d === selectedDate)
+                        d === 'NOT_CONFIRM' || d > selectedDate || (d === selectedDate) || (shouldSplitBookingsForCustomer(r.customerName) && /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && d < selectedDate)
                     );
                 }
                 if (isTridentNishuRow(r.customerName, r.remarks || r.remark || '')) {
                     return true;
                 }
+                if (isConfirmedPendingRow(r, selectedDate)) {
+                    return true;
+                }
                 return false;
             });
             const bookingTotals = getBookingRequiredTotalMap();
-            // Expand, match date, and exclude bookings already dispatched/All Sent in Booking Plan
-            return expandRecordsForDisplay(candidateRaw).filter(row =>
-                matchesPlanningDateRow(row, selectedDate) && !isRowDispatchedInBookingPlan(row, bookingTotals)
-            );
+            // Expand, exclude dispatched, carry forward confirmed-undispatched bookings as Pending (🔥), and keep normal matches
+            return expandRecordsForDisplay(candidateRaw).reduce((acc, row) => {
+                if (isRowDispatchedInBookingPlan(row, bookingTotals)) return acc;
+                if (isConfirmedPendingRow(row, selectedDate) && hasValidBookingNoForPending(row)) {
+                    acc.push({ ...row, _isPendingDispatch: true });
+                    return acc;
+                }
+                if (matchesPlanningDateRow(row, selectedDate)) {
+                    acc.push({ ...row, _isPendingDispatch: false });
+                }
+                return acc;
+            }, []);
         }
 
         function getActiveViewRecords(selectedDate = getSelectedViewDate()) {
@@ -6900,6 +6949,10 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                     locationCell.style.whiteSpace = 'nowrap';
                     locationCell.style.overflow = 'visible';
                     locationCell.style.textOverflow = 'clip';
+                    if (record._isPendingDispatch) {
+                        locationCell.style.color = '#dc2626';
+                        locationCell.style.textDecoration = 'underline';
+                    }
 
                     // 5. 20"
                     row.insertCell().textContent = c20 > 0 ? c20 : '';
@@ -6921,6 +6974,20 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                         } else {
                             dateCell.innerHTML = `<span style="color:#dc2626; font-weight:bold;">Not Confirm</span>`;
                         }
+                    } else if (record._isPendingDispatch) {
+                        if (isReportTable) {
+                            const pSpan = document.createElement('span');
+                            pSpan.textContent = 'Pending';
+                            pSpan.style.color = '#ea580c';
+                            pSpan.style.fontWeight = 'bold';
+                            pSpan.style.cursor = 'pointer';
+                            pSpan.style.textDecoration = 'underline';
+                            pSpan.title = 'Pending Dispatch in Booking Plan (Click to change Stuffing Date or mark Not Confirm)';
+                            pSpan.onclick = () => openConfirmStuffingDateModal(record);
+                            dateCell.appendChild(pSpan);
+                        } else {
+                            dateCell.innerHTML = `<span style="color:#ea580c; font-weight:bold;">Pending</span>`;
+                        }
                     } else if (isReportTable) {
                         const confSpan = document.createElement('span');
                         confSpan.textContent = formatDateForDisplay(record.stuffingDate);
@@ -6940,7 +7007,7 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
 
                     // 10. Remarks
                     const remarksCell = row.insertCell();
-                    remarksCell.textContent = record.remarks || '-';
+                    remarksCell.innerHTML = getDisplayRemarksHtml(record);
                     remarksCell.style.textAlign = 'left';
                     remarksCell.style.color = '#0056b3';
                     remarksCell.style.fontSize = '0.82em';
@@ -7668,13 +7735,13 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                           <td class="text-center">${excelGlobalIndex}</td>
                           ${salesPersonCell}
                           <td style="font-weight: normal; white-space: nowrap;">${getCustomerNameHtml(r, selectedDate)}</td>
-                          <td>${r.location || '-'}</td>
+                          <td${r._isPendingDispatch ? ' style="color:#dc2626; text-decoration:underline; font-weight:bold;"' : ''}>${r.location || '-'}</td>
                           <td class="text-center">${c20 || ''}</td>
                           <td class="text-center">${c40 || ''}</td>
                           <td class="text-center">${cDbl || ''}</td>
-                          <td class="text-center">${r._isNotConfirm ? '<span style="color:#dc2626; font-weight:bold;">Not Confirm</span>' : getPlainDate(r.stuffingDate)}</td>
+                          <td class="text-center">${r._isNotConfirm ? '<span style="color:#dc2626; font-weight:bold;">Not Confirm</span>' : (r._isPendingDispatch ? '<span style="color:#ea580c; font-weight:bold;">Pending</span>' : getPlainDate(r.stuffingDate))}</td>
                           <td class="text-center" ${priorityStyle}>${r.priority}</td>
-                          <td>${r.remarks || '-'}</td>
+                          <td>${getDisplayRemarksHtml(r)}</td>
                       </tr>
                   `;
               });
@@ -8242,13 +8309,13 @@ ${syncedCount > 0 ? syncedCount + ' items sync ho gayi, baaki ' : ''}Aapka remai
                         <td style="text-align:center; padding:5px; border:1px solid black;">${emailGlobalIndex}</td>
                         ${salesPersonCell}
                         <td style="padding:5px; border:1px solid black; font-weight:normal; white-space:nowrap;">${getCustomerNameHtml(r, selectedDate)}</td>
-                        <td style="padding:5px; border:1px solid black;">${r.location||'-'}</td>
+                        <td style="padding:5px; border:1px solid black;${r._isPendingDispatch ? ' color:#dc2626; text-decoration:underline; font-weight:bold;' : ''}">${r.location||'-'}</td>
                         <td style="text-align:center; padding:5px; border:1px solid black;">${c20||''}</td>
                         <td style="text-align:center; padding:5px; border:1px solid black;">${c40||''}</td>
                         <td style="text-align:center; padding:5px; border:1px solid black;">${cDbl||''}</td>
-                        <td style="text-align:center; padding:5px; border:1px solid black;">${formatDate(r.stuffingDate)}</td>
+                        <td style="text-align:center; padding:5px; border:1px solid black;">${r._isNotConfirm ? '<span style="color:#dc2626; font-weight:bold;">Not Confirm</span>' : (r._isPendingDispatch ? '<span style="color:#ea580c; font-weight:bold;">Pending</span>' : formatDate(r.stuffingDate))}</td>
                         <td style="text-align:center; padding:5px; border:1px solid black; background-color:${priorityBg};">${r.priority}</td>
-                        <td style="padding:5px; border:1px solid black;">${r.remarks||'-'}</td>
+                        <td style="padding:5px; border:1px solid black;">${getDisplayRemarksHtml(r)}</td>
                     </tr>`;
                 });
             });
@@ -8522,13 +8589,13 @@ async function downloadReportAsPDF() {
                         <td style="text-align: center; border: 1px solid #333; padding: 6px 4px; font-weight: bold;">${runningGlobalIndex}</td>
                         ${spCell}
                         <td style="border: 1px solid #333; padding: 6px 8px; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${getCustomerNameHtml(record, selectedDate)}</td>
-                        <td style="border: 1px solid #333; padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${record.location || '-'}</td>
+                        <td style="border: 1px solid #333; padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;${record._isPendingDispatch ? ' color: #dc2626; text-decoration: underline;' : ''}">${record.location || '-'}</td>
                         <td style="text-align: center; border: 1px solid #333; padding: 6px 2px; font-weight: bold;">${c20 > 0 ? c20 : ''}</td>
                         <td style="text-align: center; border: 1px solid #333; padding: 6px 2px; font-weight: bold;">${c40 > 0 ? c40 : ''}</td>
                         <td style="text-align: center; border: 1px solid #333; padding: 6px 2px; font-weight: bold;">${cDbl20 > 0 ? cDbl20 : ''}</td>
-                        <td style="text-align: center; border: 1px solid #333; padding: 6px 4px; font-weight: bold;">${record._isNotConfirm ? '<span style="color:#dc2626; font-weight:bold;">Not Confirm</span>' : formatDateForDisplay(record.stuffingDate)}</td>
+                        <td style="text-align: center; border: 1px solid #333; padding: 6px 4px; font-weight: bold;">${record._isNotConfirm ? '<span style="color:#dc2626; font-weight:bold;">Not Confirm</span>' : (record._isPendingDispatch ? '<span style="color:#ea580c; font-weight:bold;">Pending</span>' : formatDateForDisplay(record.stuffingDate))}</td>
                         <td style="text-align: center; border: 1px solid #333; padding: 6px 4px; font-weight: bold; ${priorityBg}">${record.priority || 'Normal'}</td>
-                        <td style="border: 1px solid #333; padding: 6px 8px; color: #0056b3; font-size: 0.82em; font-weight: 700; line-height: 1.2;">${record.remarks || '-'}</td>
+                        <td style="border: 1px solid #333; padding: 6px 8px; color: #0056b3; font-size: 0.82em; font-weight: 700; line-height: 1.2;">${getDisplayRemarksHtml(record)}</td>
                     </tr>
                 `;
             });
