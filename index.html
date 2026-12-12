@@ -4317,6 +4317,9 @@
                 err.code = 'gs-url-missing';
                 throw err;
             }
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                throw new Error('Internet connection offline hai.');
+            }
             if (payload.action === 'add' && !payload.id) {
                 payload.id = _gsGenerateId();
             }
@@ -4335,7 +4338,10 @@
                 }
             };
 
-            if (window.location.protocol === 'file:') {
+            try {
+                // Apps Script Web Apps redirect POST -> script.googleusercontent.com/macros/echo,
+                // which often triggers false CORS errors in browsers after doPost has already saved.
+                // Using a single simple no-cors POST avoids CORS blocks and prevents duplicate writes.
                 await postWithTimeout({
                     method: 'POST',
                     body: bodyStr,
@@ -4343,34 +4349,9 @@
                     cache: 'no-store'
                 }, 30000);
                 return { ok: true, result: { id: payload.id || '' }, opaque: true };
-            }
-
-            const startedAt = Date.now();
-            try {
-                const res = await postWithTimeout({
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: bodyStr,
-                    cache: 'no-store'
-                }, 30000);
-                if (!res.ok) throw new Error(`Google Sheets HTTP ${res.status}`);
-                const json = await res.json();
-                if (!json || !json.ok) throw new Error(json?.error || 'Google Sheets POST failed');
-                return json;
             } catch (err) {
                 if (err && err.name === 'AbortError') {
                     throw new Error('Google Sheets write timeout (server busy, retry karein)');
-                }
-                const elapsed = Date.now() - startedAt;
-                // Only fall back to opaque no-cors on fast CORS/redirect block (< 3.5s), never after a slow request
-                if (err && err.name === 'TypeError' && elapsed < 3500) {
-                    await postWithTimeout({
-                        method: 'POST',
-                        body: bodyStr,
-                        mode: 'no-cors',
-                        cache: 'no-store'
-                    }, 30000);
-                    return { ok: true, result: { id: payload.id || '' }, opaque: true };
                 }
                 throw err;
             }
@@ -9206,7 +9187,7 @@ window.TridentInvoiceApp = (() => {
         loadAllData();
 
         try {
-            await withTimeout(syncToSheet(newData), 20000, 'Google Sheets Sync timed out');
+            await withTimeout(syncToSheet(newData), 35000, 'Google Sheets Sync timed out');
             showPopup("Synced ✅", `Booking ${formData.bookingNo} saved to Google Sheet.`, false);
         } catch (err) {
             console.error("Google Sheets Sync Error:", err);
@@ -9230,7 +9211,7 @@ window.TridentInvoiceApp = (() => {
         const errors = [];
         for (const record of selectedRecords) {
             try {
-                await withTimeout(syncToSheet(record), 20000, 'Google Sheets Sync timed out');
+                await withTimeout(syncToSheet(record), 35000, 'Google Sheets Sync timed out');
                 successCount++;
             } catch (err) {
                 errors.push(`${record.bookingNo}: ${err?.message || err}`);
